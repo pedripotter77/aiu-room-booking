@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BUILDING_FLOORS, ROOM_TYPES } from '../data/roomInventory';
+import { t } from '../i18n';
 
 function getToday() {
   const date = new Date();
@@ -8,7 +9,7 @@ function getToday() {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function RoomCard({ room, onRequestChange }) {
+function RoomCard({ room, onRequestChange, language }) {
   const [editingType, setEditingType] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -51,62 +52,62 @@ function RoomCard({ room, onRequestChange }) {
       <div className="managed-room-heading">
         <div>
           <span className={`managed-room-status ${room.configured ? 'configured' : room.deleted ? 'deleted' : 'unconfigured'}`}>
-            {room.deleted ? 'Удалён по распоряжению' : room.configured ? room.statusLabel : 'Не добавлен в систему'}
+            {t(language, room.deleted ? 'Удалён по распоряжению' : room.configured ? room.statusLabel : 'Не добавлен в систему')}
           </span>
-          <h2>{room.number}</h2>
+          <h2>{t(language, room.number)}</h2>
         </div>
-        <span className="managed-room-floor">{room.floor ? `${room.floor} этаж` : 'Этаж не указан'}</span>
+        <span className="managed-room-floor">{room.floor ? `${room.floor} ${t(language, 'этаж')}` : t(language, 'Этаж не указан')}</span>
       </div>
 
       <div className="managed-room-summary">
         <div>
-          <span>Предназначение</span>
-          <strong>{room.type || 'Не указано'}</strong>
+          <span>{t(language, 'Предназначение')}</span>
+          <strong>{t(language, room.type || 'Не указано')}</strong>
         </div>
         <div>
-          <span>Вместимость</span>
-          <strong>{room.configured ? `${room.capacity} мест` : '—'}</strong>
+          <span>{t(language, 'Вместимость')}</span>
+          <strong>{room.configured ? `${room.capacity} ${t(language, 'мест')}` : '—'}</strong>
         </div>
         <div>
-          <span>Текущее состояние</span>
-          <strong>{room.deleted ? 'Не используется' : room.status}</strong>
+          <span>{t(language, 'Текущее состояние')}</span>
+          <strong>{t(language, room.deleted ? 'Не используется' : room.status)}</strong>
         </div>
       </div>
 
       {room.legacyNumber && (
         <p className="managed-room-warning">
-          Номер сохранён из каталога, хотя не входит в диапазон 201–1109 по 9 кабинетов на этаж.
+          {t(language, 'Номер сохранён из каталога, хотя не входит в диапазон 201–1109 по 9 кабинетов на этаж.')}
         </p>
       )}
 
       {room.lastDirective && (
         <p className="managed-room-directive">
-          Последнее распоряжение: <strong>{room.lastDirective}</strong>
+          {t(language, 'Последнее распоряжение:')} <strong>{room.lastDirective}</strong>
         </p>
       )}
 
       {room.pendingManagementRequest && (
         <p className="managed-room-pending">
-          Есть запрос на рассмотрении высшего руководства. Кабинет пока не изменён.
+          {t(language, 'Есть запрос на рассмотрении высшего руководства. Кабинет пока не изменён.')}
         </p>
       )}
 
       {room.configured && (
         <>
           <details className="managed-room-schedule">
-            <summary>Посмотреть расписание</summary>
+            <summary>{t(language, 'Посмотреть расписание')}</summary>
             {room.schedule.length > 0 ? (
               <div className="managed-schedule-list">
                 {room.schedule.map((slot) => (
                   <div className="managed-schedule-row" key={slot.slot}>
-                    <strong>{slot.slot}</strong>
-                    <span className={`managed-schedule-status ${slot.status}`}>{slot.note}</span>
+                    <strong>{t(language, slot.slot)}</strong>
+                    <span className={`managed-schedule-status ${slot.status}`}>{t(language, slot.note)}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="managed-schedule-empty">
-                Расписание для кабинета пока не загружено.
+                {t(language, 'Расписание для кабинета пока не загружено.')}
               </p>
             )}
           </details>
@@ -116,24 +117,24 @@ function RoomCard({ room, onRequestChange }) {
               setEditingType((current) => !current);
               setDeleting(false);
             }} disabled={room.pendingManagementRequest}>
-              Запросить смену предназначения
+              {t(language, 'Запросить смену предназначения')}
             </button>
             <button type="button" className="managed-room-delete-btn" onClick={() => {
               setDeleting((current) => !current);
               setEditingType(false);
             }} disabled={room.pendingManagementRequest}>
-              Запросить удаление
+              {t(language, 'Запросить удаление')}
             </button>
           </div>
 
           {editingType && (
             <form className="managed-room-directive-form" onSubmit={submitTypeChange}>
-              <label htmlFor={`room-type-${room.id}`}>Новое предназначение</label>
+              <label htmlFor={`room-type-${room.id}`}>{t(language, 'Новое предназначение')}</label>
               <select id={`room-type-${room.id}`} name="type" defaultValue={room.type} required>
-                {ROOM_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                {ROOM_TYPES.map((type) => <option key={type} value={type}>{t(language, type)}</option>)}
               </select>
               <label htmlFor={`type-directive-${room.id}`}>
-                Номер документа <span>(только цифры)</span>
+                {t(language, 'Номер документа')} <span>{t(language, '(только цифры)')}</span>
               </label>
               <input
                 id={`type-directive-${room.id}`}
@@ -141,11 +142,11 @@ function RoomCard({ room, onRequestChange }) {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]+"
-                title="Введите номер, состоящий только из цифр"
-                placeholder="Например, 172026"
+                title={t(language, 'Введите номер, состоящий только из цифр')}
+                placeholder={t(language, 'Например, 172026')}
                 required
               />
-              <label htmlFor={`type-date-${room.id}`}>Дата документа <span>(обязательно)</span></label>
+              <label htmlFor={`type-date-${room.id}`}>{t(language, 'Дата документа')} <span>{t(language, '(обязательно)')}</span></label>
               <input
                 id={`type-date-${room.id}`}
                 name="directive-date"
@@ -153,25 +154,25 @@ function RoomCard({ room, onRequestChange }) {
                 max={getToday()}
                 required
               />
-              <label htmlFor={`type-reason-${room.id}`}>Основание запроса <span>(обязательно)</span></label>
+              <label htmlFor={`type-reason-${room.id}`}>{t(language, 'Основание запроса')} <span>{t(language, '(обязательно)')}</span></label>
               <textarea
                 id={`type-reason-${room.id}`}
                 name="reason"
                 rows="2"
-                placeholder="Например, оборудование в кабинете заменено"
+                placeholder={t(language, 'Например, оборудование в кабинете заменено')}
                 required
               />
               <button type="submit" className="managed-room-primary-btn">
-                Отправить на рассмотрение
+                {t(language, 'Отправить на рассмотрение')}
               </button>
             </form>
           )}
 
           {deleting && (
             <form className="managed-room-directive-form delete-form" onSubmit={submitDeletion}>
-              <p>Кабинет не будет удалён до решения высшего руководства.</p>
+              <p>{t(language, 'Кабинет не будет удалён до решения высшего руководства.')}</p>
               <label htmlFor={`delete-directive-${room.id}`}>
-                Номер документа <span>(только цифры)</span>
+                {t(language, 'Номер документа')} <span>{t(language, '(только цифры)')}</span>
               </label>
               <input
                 id={`delete-directive-${room.id}`}
@@ -179,11 +180,11 @@ function RoomCard({ room, onRequestChange }) {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]+"
-                title="Введите номер, состоящий только из цифр"
-                placeholder="Например, 242026"
+                title={t(language, 'Введите номер, состоящий только из цифр')}
+                placeholder={t(language, 'Например, 242026')}
                 required
               />
-              <label htmlFor={`delete-date-${room.id}`}>Дата документа <span>(обязательно)</span></label>
+              <label htmlFor={`delete-date-${room.id}`}>{t(language, 'Дата документа')} <span>{t(language, '(обязательно)')}</span></label>
               <input
                 id={`delete-date-${room.id}`}
                 name="directive-date"
@@ -191,16 +192,16 @@ function RoomCard({ room, onRequestChange }) {
                 max={getToday()}
                 required
               />
-              <label htmlFor={`delete-reason-${room.id}`}>Основание запроса <span>(обязательно)</span></label>
+              <label htmlFor={`delete-reason-${room.id}`}>{t(language, 'Основание запроса')} <span>{t(language, '(обязательно)')}</span></label>
               <textarea
                 id={`delete-reason-${room.id}`}
                 name="reason"
                 rows="2"
-                placeholder="Кратко опишите причину удаления"
+                placeholder={t(language, 'Кратко опишите причину удаления')}
                 required
               />
               <button type="submit" className="managed-room-delete-btn">
-                Отправить на рассмотрение
+                {t(language, 'Отправить на рассмотрение')}
               </button>
             </form>
           )}
@@ -210,7 +211,7 @@ function RoomCard({ room, onRequestChange }) {
   );
 }
 
-function RoomManagement({ rooms, bookings, requests, onActivateRoom, onRequestChange }) {
+function RoomManagement({ rooms, bookings, requests, onActivateRoom, onRequestChange, language }) {
   const [query, setQuery] = useState('');
   const [floorFilter, setFloorFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -234,33 +235,32 @@ function RoomManagement({ rooms, bookings, requests, onActivateRoom, onRequestCh
   return (
     <section className="room-management-page" aria-labelledby="room-management-title">
       <header className="room-management-header">
-        <span className="info-page-kicker">Корпус 7 · Доступ администратора</span>
-        <h1 id="room-management-title">Управление аудиториями</h1>
+        <span className="info-page-kicker">{t(language, 'Корпус 7 · Доступ администратора')}</span>
+        <h1 id="room-management-title">{t(language, 'Управление аудиториями')}</h1>
         <p>
-          Каталог 2–11 этажей. Запросы на изменение предназначения и удаление отправляются
-          высшему руководству и не применяются до его решения.
+          {t(language, 'Каталог 2–11 этажей. Запросы на изменение предназначения и удаление отправляются высшему руководству и не применяются до его решения.')}
         </p>
         <p className="room-management-demo-note">
-          Демо-режим: запросы хранятся только в этом браузере. До подключения сервера руководство их не получит.
+          {t(language, 'Демо-режим: запросы хранятся только в этом браузере. До подключения сервера руководство их не получит.')}
         </p>
       </header>
 
       <div className="room-management-summary">
-        <div><span>Кабинетов по схеме этажей 2–11</span><strong>{standardRoomCount}</strong></div>
-        <div><span>Добавлено в систему</span><strong>{activeCount}</strong></div>
-        <div><span>Ожидают решения по броням</span><strong>{waitingDirectives}</strong></div>
+        <div><span>{t(language, 'Кабинетов по схеме этажей 2–11')}</span><strong>{standardRoomCount}</strong></div>
+        <div><span>{t(language, 'Добавлено в систему')}</span><strong>{activeCount}</strong></div>
+        <div><span>{t(language, 'Ожидают решения по броням')}</span><strong>{waitingDirectives}</strong></div>
       </div>
       {legacyRoomCount > 0 && (
         <p className="room-management-legacy-note">
-          В исходном каталоге есть {legacyRoomCount} кабинет вне принятой нумерации. Он сохранён отдельно.
+          {t(language, 'В исходном каталоге есть')} {legacyRoomCount} {t(language, 'кабинет вне принятой нумерации. Он сохранён отдельно.')}
         </p>
       )}
 
       <section className="room-requests-panel" aria-labelledby="room-requests-title">
         <div className="room-requests-heading">
           <div>
-            <h2 id="room-requests-title">На рассмотрении высшего руководства</h2>
-            <p>До одобрения данные кабинетов остаются без изменений.</p>
+            <h2 id="room-requests-title">{t(language, 'На рассмотрении высшего руководства')}</h2>
+            <p>{t(language, 'До одобрения данные кабинетов остаются без изменений.')}</p>
           </div>
           <span>{pendingRequests.length}</span>
         </div>
@@ -269,50 +269,50 @@ function RoomManagement({ rooms, bookings, requests, onActivateRoom, onRequestCh
             {pendingRequests.map((request) => (
               <article className="room-request-card" key={request.id}>
                 <div>
-                  <strong>{request.roomNumber}</strong>
-                  <span>{request.action === 'delete' ? 'Запрос на удаление' : `Смена типа: ${request.previousType} → ${request.requestedType}`}</span>
+                  <strong>{t(language, request.roomNumber)}</strong>
+                  <span>{request.action === 'delete' ? t(language, 'Запрос на удаление') : `${t(language, 'Смена типа:')} ${t(language, request.previousType)} → ${t(language, request.requestedType)}`}</span>
                 </div>
                 <p>{request.reason}</p>
-                <small>Документ № {request.directiveNumber} от {request.directiveDate}</small>
-                <span className="room-request-status">Ожидает решения</span>
+                <small>{t(language, 'Документ №')} {request.directiveNumber} {t(language, 'от')} {request.directiveDate}</small>
+                <span className="room-request-status">{t(language, 'Ожидает решения')}</span>
               </article>
             ))}
           </div>
         ) : (
-          <p className="room-requests-empty">Запросов на рассмотрении пока нет.</p>
+          <p className="room-requests-empty">{t(language, 'Запросов на рассмотрении пока нет.')}</p>
         )}
       </section>
 
       <section className="room-add-panel" aria-labelledby="room-add-title">
         <div>
-          <h2 id="room-add-title">Добавить аудиторию</h2>
-          <p>На этажах 2–11 предусмотрены кабинеты с номерами от 1 до 9.</p>
+          <h2 id="room-add-title">{t(language, 'Добавить аудиторию')}</h2>
+          <p>{t(language, 'На этажах 2–11 предусмотрены кабинеты с номерами от 1 до 9.')}</p>
         </div>
-        <RoomAddForm rooms={rooms} onActivateRoom={onActivateRoom} />
+        <RoomAddForm rooms={rooms} onActivateRoom={onActivateRoom} language={language} />
       </section>
 
       <div className="room-management-filters">
         <label className="room-search-field">
-          <span>Поиск по номеру</span>
+          <span>{t(language, 'Поиск по номеру')}</span>
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Например, 706"
+            placeholder={t(language, 'Например, 706')}
           />
         </label>
         <label>
-          <span>Этаж</span>
+          <span>{t(language, 'Этаж')}</span>
           <select value={floorFilter} onChange={(event) => setFloorFilter(event.target.value)}>
-            <option value="all">Все этажи</option>
-            {BUILDING_FLOORS.map((floor) => <option key={floor} value={floor}>{floor} этаж</option>)}
+            <option value="all">{t(language, 'Все этажи')}</option>
+            {BUILDING_FLOORS.map((floor) => <option key={floor} value={floor}>{floor} {t(language, 'этаж')}</option>)}
           </select>
         </label>
         <label>
-          <span>Предназначение</span>
+          <span>{t(language, 'Предназначение')}</span>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-            <option value="all">Все типы</option>
-            {roomTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+            <option value="all">{t(language, 'Все типы')}</option>
+            {roomTypes.map((type) => <option key={type} value={type}>{t(language, type)}</option>)}
           </select>
         </label>
       </div>
@@ -323,17 +323,18 @@ function RoomManagement({ rooms, bookings, requests, onActivateRoom, onRequestCh
             key={room.id}
             room={room}
             onRequestChange={onRequestChange}
+            language={language}
           />
         ))}
         {visibleRooms.length === 0 && (
-          <p className="managed-room-empty">По заданным фильтрам аудитории не найдены.</p>
+          <p className="managed-room-empty">{t(language, 'По заданным фильтрам аудитории не найдены.')}</p>
         )}
       </div>
     </section>
   );
 }
 
-function RoomAddForm({ rooms, onActivateRoom }) {
+function RoomAddForm({ rooms, onActivateRoom, language }) {
   const [floor, setFloor] = useState(String(BUILDING_FLOORS[0]));
   const [roomNumber, setRoomNumber] = useState('1');
 
@@ -382,13 +383,13 @@ function RoomAddForm({ rooms, onActivateRoom }) {
   return (
     <form className="room-add-form" onSubmit={handleSubmit}>
       <label>
-        <span>Этаж</span>
+        <span>{t(language, 'Этаж')}</span>
         <select value={floor} onChange={(event) => handleFloorChange(event.target.value)}>
           {BUILDING_FLOORS.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </label>
       <label>
-        <span>Кабинет</span>
+        <span>{t(language, 'Кабинет')}</span>
         <select value={roomNumber} onChange={(event) => handleNumberChange(event.target.value)}>
           {Array.from({ length: 9 }, (_, index) => String(index + 1)).map((item) => (
             <option key={item} value={item}>{item}</option>
@@ -396,13 +397,13 @@ function RoomAddForm({ rooms, onActivateRoom }) {
         </select>
       </label>
       <label>
-        <span>Тип</span>
+        <span>{t(language, 'Тип')}</span>
         <select value={type} onChange={(event) => setType(event.target.value)}>
-          {selectableTypes.map((item) => <option key={item} value={item}>{item}</option>)}
+          {selectableTypes.map((item) => <option key={item} value={item}>{t(language, item)}</option>)}
         </select>
       </label>
       <button type="submit" className="managed-room-primary-btn" disabled={unavailable}>
-        {room?.deleted ? 'Кабинет удалён' : room?.configured ? 'Уже добавлен' : 'Добавить кабинет'}
+        {t(language, room?.deleted ? 'Кабинет удалён' : room?.configured ? 'Уже добавлен' : 'Добавить кабинет')}
       </button>
     </form>
   );

@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 function BookingModal({
   selectedRoom,
   selectableRooms,
@@ -12,6 +14,7 @@ function BookingModal({
   onSubmit,
   onClose,
   onSelectRoom,
+  language,
 }) {
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -24,12 +27,12 @@ function BookingModal({
       >
         <div className="booking-modal-top">
           <div>
-            <h2>Бронирование аудитории</h2>
+            <h2>{t(language, 'Бронирование аудитории')}</h2>
             <p className="booking-meta">
-              <span className="dot green"></span> {selectedRoom.statusLabel} • {selectedRoom.floor} этаж (вместимость {selectedRoom.capacity} чел.)
+              <span className="dot green"></span> {t(language, selectedRoom.statusLabel)} • {selectedRoom.floor} {t(language, 'этаж')} ({t(language, 'вместимость')} {selectedRoom.capacity} {t(language, 'чел.')})
             </p>
           </div>
-          <button type="button" className="close-modal-btn" aria-label="Закрыть" onClick={onClose}>
+          <button type="button" className="close-modal-btn" aria-label={t(language, 'Закрыть')} onClick={onClose}>
             ×
           </button>
         </div>
@@ -42,61 +45,60 @@ function BookingModal({
               className={`room-tab-btn ${room.id === selectedRoom.id ? 'active' : ''}`}
               onClick={() => onSelectRoom(room.id)}
             >
-              {room.number} ({room.type})
+              {t(language, room.number)} ({t(language, room.type)})
             </button>
           ))}
         </div>
 
         <div className="role-switcher-row">
-          <span className="role-label">Роль в системе:</span>
+          <span className="role-label">{t(language, 'Роль в системе:')}</span>
           <div className="role-segmented">
             <button
               type="button"
               className={role === 'student' ? 'active' : ''}
               onClick={() => setRole('student')}
             >
-              Студент
+              {t(language, 'Студент')}
             </button>
             <button
               type="button"
               className={role === 'teacher' ? 'active' : ''}
               onClick={() => setRole('teacher')}
             >
-              Преподаватель
+              {t(language, 'Преподаватель')}
             </button>
             <button
               type="button"
               className={role === 'admin' ? 'active' : ''}
               onClick={() => setRole('admin')}
             >
-              Админ
+              {t(language, 'Админ')}
             </button>
           </div>
         </div>
 
         {role === 'student' && (
           <div className="student-notice-box">
-            <strong>ⓘ Режим просмотра (Студент)</strong>
+            <strong>{t(language, 'ⓘ Режим просмотра (Студент)')}</strong>
             <p>
-              Студентам доступен только просмотр расписания. Прямое бронирование закрыто.
-              Если вам нужна аудитория для кружка или проекта, обратитесь к преподавателю или куратору.
+              {t(language, 'Студентам доступен только просмотр расписания. Прямое бронирование закрыто. Если вам нужна аудитория для кружка или проекта, обратитесь к преподавателю или куратору.')}
             </p>
           </div>
         )}
 
         {role === 'teacher' && (
           <div className="role-info-banner">
-            <p>Режим преподавателя: Подача заявки на бронирование к администратору</p>
-            <strong>Режим преподавателя</strong>
+            <p>{t(language, 'Режим преподавателя: Подача заявки на бронирование к администратору')}</p>
+            <strong>{t(language, 'Режим преподавателя')}</strong>
           </div>
         )}
 
         {role === 'admin' && (
           <div className="role-info-banner">
             <p>
-              Режим администратора: Прямое мгновенное закрепление кабинета и управление расписанием без согласования с диспетчерской.
+              {t(language, 'Режим администратора: Прямое мгновенное закрепление кабинета и управление расписанием без согласования с диспетчерской.')}
             </p>
-            <strong>Режим администратора</strong>
+            <strong>{t(language, 'Режим администратора')}</strong>
           </div>
         )}
 
@@ -104,10 +106,10 @@ function BookingModal({
           <div className="schedule-header-row">
             <strong>
               {role === 'student'
-                ? 'Расписание на сегодня:'
-                : 'Расписание на сегодня (выберите доступную пару):'}
+                ? t(language, 'Расписание на сегодня:')
+                : t(language, 'Расписание на сегодня (выберите доступную пару):')}
             </strong>
-            <span>Корпус 7 • Жиембет Жырау 2</span>
+            <span>{t(language, 'Корпус')} 7 • Жиембет Жырау 2</span>
           </div>
 
           <div className="schedule-list">
@@ -136,7 +138,7 @@ function BookingModal({
                         className="slot-radio"
                       />
                     )}
-                    <span className={`slot-time ${isFree ? 'bold' : ''}`}>{item.slot}</span>
+                    <span className={`slot-time ${isFree ? 'bold' : ''}`}>{t(language, item.slot)}</span>
                   </div>
 
                   <span
@@ -148,7 +150,7 @@ function BookingModal({
                         : 'badge-free-view'
                     }`}
                   >
-                    {item.note}
+                    {t(language, item.note)}
                   </span>
                 </div>
               );
@@ -160,12 +162,12 @@ function BookingModal({
           <div className="booking-form-grid">
             <div className="form-field">
               <label htmlFor="purpose-input">
-                {role === 'teacher' ? 'Цель / Предмет' : 'Цель / Мероприятие'}
+                {role === 'teacher' ? t(language, 'Цель / Предмет') : t(language, 'Цель / Мероприятие')}
               </label>
               <input
                 id="purpose-input"
                 type="text"
-                value={purpose}
+                value={t(language, purpose)}
                 onChange={(event) => setPurpose(event.target.value)}
               />
             </div>
@@ -173,13 +175,13 @@ function BookingModal({
             <div className="form-field">
               <label htmlFor="assignee-input">
                 {role === 'teacher'
-                  ? 'Академическая группа'
-                  : 'Ответственный / Преподаватель или Кафедра'}
+                  ? t(language, 'Академическая группа')
+                  : t(language, 'Ответственный / Преподаватель или Кафедра')}
               </label>
               <input
                 id="assignee-input"
                 type="text"
-                value={assigneeOrGroup}
+                value={t(language, assigneeOrGroup)}
                 onChange={(event) => setAssigneeOrGroup(event.target.value)}
               />
             </div>
@@ -187,20 +189,20 @@ function BookingModal({
         )}
 
         <div className="booking-modal-footer">
-          <span className="footer-caption">Система расписания AIU</span>
+          <span className="footer-caption">{t(language, 'Система расписания AIU')}</span>
           {role === 'student' ? (
             <button type="button" className="secondary-close-btn" onClick={onClose}>
-              Понятно / Закрыть
+              {t(language, 'Понятно / Закрыть')}
             </button>
           ) : (
             <div className="footer-actions-group">
               <button type="button" className="secondary-close-btn" onClick={onClose}>
-                Отмена
+                {t(language, 'Отмена')}
               </button>
               <button type="submit" className="primary-submit-btn">
                 {role === 'teacher'
-                  ? 'Подать заявку на бронирование'
-                  : 'Мгновенно забронировать кабинет'}
+                  ? t(language, 'Подать заявку на бронирование')
+                  : t(language, 'Мгновенно забронировать кабинет')}
               </button>
             </div>
           )}

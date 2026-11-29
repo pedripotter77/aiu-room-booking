@@ -1,5 +1,6 @@
 import icon from '../assets/profile_icon.png';
 import './ProfileModal.css';
+import { t } from '../i18n';
 
 const PROFILE_DATA = {
     student: {
@@ -50,6 +51,7 @@ function ProfileModal({
   onOpenRoomManagement,
   onOpenSettings,
   currentLanguage,
+  language,
   onClose,
 }) {
     const current = PROFILE_DATA[role];
@@ -64,11 +66,11 @@ function ProfileModal({
               onClick={(event) => event.stopPropagation()}
               >
                 <div className="profile-modal-header">
-          <span className="profile-modal-title">ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ</span>
+          <span className="profile-modal-title">{t(language, 'ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ')}</span>
           <button
             type="button"
             className="close-modal-btn"
-            aria-label="Закрыть"
+            aria-label={t(language, 'Закрыть')}
             onClick={onClose}
           >
             ✕
@@ -76,35 +78,35 @@ function ProfileModal({
         </div>
 
         <div className="profile-role-section">
-          <div className="profile-role-caption">ВЫБОР РОЛИ ДЛЯ ПРОВЕРКИ ИНТЕРФЕЙСА:</div>
+          <div className="profile-role-caption">{t(language, 'ВЫБОР РОЛИ ДЛЯ ПРОВЕРКИ ИНТЕРФЕЙСА:')}</div>
           <div className="profile-role-tabs">
             <button
               type="button"
               className={role === 'student' ? 'active' : ''}
               onClick={() => setRole('student')}
             >
-              Студент
+              {t(language, 'Студент')}
             </button>
             <button
               type="button"
               className={role === 'teacher' ? 'active' : ''}
               onClick={() => setRole('teacher')}
             >
-              Преподаватель
+              {t(language, 'Преподаватель')}
             </button>
             <button
               type="button"
               className={role === 'admin' ? 'active' : ''}
               onClick={() => setRole('admin')}
             >
-              Админ
+              {t(language, 'Админ')}
             </button>
           </div>
         </div>
 
         <div className="profile-user-block">
           <div className="profile-avatar-box">
-            <img src={icon} alt="Avatar" className="profile-modal-avatar" />
+            <img src={icon} alt="" className="profile-modal-avatar" />
             {current.onlineDot && <span className="profile-online-dot" />}
           </div>
           <div>
@@ -119,24 +121,24 @@ function ProfileModal({
         <div className="profile-meta-list">
           {current.meta.map((row) => (
             <div className="profile-meta-row" key={row.label}>
-              <span>{row.label}</span>
-              <strong>{row.value}</strong>
+              <span>{t(language, row.label)}</span>
+              <strong>{t(language, row.value)}</strong>
             </div>
           ))}
         </div>
 
         <div className="profile-actions-list">
           <button type="button" className="profile-action-row" onClick={onOpenMyProfile}>
-            <span>Мой профиль</span>
+            <span>{t(language, 'Мой профиль')}</span>
             {role !== 'student' && <span className="chevron">›</span>}
           </button>
 
           {role === 'student' && (
             <div className="profile-action-row disabled">
               <div>
-                <div className="profile-disabled-title">🔒 Мои бронирования</div>
+                <div className="profile-disabled-title">{t(language, '🔒 Мои бронирования')}</div>
                 <div className="profile-disabled-sub">
-                  Недоступно студентам (бронирование закрыто)
+                  {t(language, 'Недоступно студентам (бронирование закрыто)')}
                 </div>
               </div>
             </div>
@@ -146,10 +148,10 @@ function ProfileModal({
             <button type="button" className="profile-action-row" onClick={onOpenMyBookings}>
               <span className="profile-row-left">
                 <span>📅</span>
-                <span>Мои бронирования</span>
+                <span>{t(language, 'Мои бронирования')}</span>
               </span>
               <span className="profile-row-right">
-                <span className="profile-pill-blue">{bookingCounts.pending} ожидают</span>
+                <span className="profile-pill-blue">{bookingCounts.pending} {t(language, 'ожидают')}</span>
                 <span className="chevron">›</span>
               </span>
             </button>
@@ -161,22 +163,22 @@ function ProfileModal({
                 <div>
                   <div className="profile-row-left">
                     <span>🔒</span>
-                    <strong>Управление бронированиями</strong>
+                    <strong>{t(language, 'Управление бронированиями')}</strong>
                   </div>
                   <div className="profile-disabled-sub">
-                    Рассмотрение заявок преподавателей
+                    {t(language, 'Рассмотрение заявок преподавателей')}
                   </div>
                 </div>
-                <span className="profile-pill-green">{bookingCounts.pending} новых</span>
+                <span className="profile-pill-green">{bookingCounts.pending} {t(language, 'новых')}</span>
               </button>
 
               <button type="button" className="profile-action-row" onClick={onOpenRoomManagement}>
                 <span className="profile-row-left">
                   <span>🖥️</span>
-                  <strong>Управление аудиториями</strong>
+                  <strong>{t(language, 'Управление аудиториями')}</strong>
                 </span>
                 <span className="profile-row-right">
-                  <span className="profile-muted-right">Корпус 7</span>
+                  <span className="profile-muted-right">{t(language, 'Корпус')} 7</span>
                   <span className="chevron">›</span>
                 </span>
               </button>
@@ -184,17 +186,17 @@ function ProfileModal({
           )}
 
           <button type="button" className="profile-action-row" onClick={onOpenSettings}>
-            <span>Настройки</span>
+            <span>{t(language, 'settings')}</span>
             {role !== 'student' && <span className="chevron">›</span>}
           </button>
         </div>
 
         <div className="profile-footer-row">
           <span>
-            Язык: <strong>{currentLanguage}</strong>
+            {t(language, 'Язык:')} <strong>{currentLanguage}</strong>
           </span>
           <button type="button" className="profile-logout-btn">
-            Выйти
+            {t(language, 'Выйти')}
           </button>
         </div>
       </div>

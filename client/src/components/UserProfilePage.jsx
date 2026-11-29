@@ -1,5 +1,6 @@
 import icon from '../assets/profile_icon.png';
 import './UserProfilePage.css';
+import { t } from '../i18n';
 
 const USER_PROFILES = {
   student: {
@@ -42,15 +43,15 @@ const USER_PROFILES = {
   },
 };
 
-function UserProfilePage({ role }) {
+function UserProfilePage({ role, language }) {
   const profile = USER_PROFILES[role] || USER_PROFILES.student;
 
   return (
     <section className="user-profile-page" aria-labelledby="user-profile-title">
       <header className="user-profile-page-header">
-        <span className="info-page-kicker">Учётная запись AIU</span>
-        <h1 id="user-profile-title">Мой профиль</h1>
-        <p>Основная информация об учётной записи и доступе в системе бронирования.</p>
+        <span className="info-page-kicker">{t(language, 'Учётная запись AIU')}</span>
+        <h1 id="user-profile-title">{t(language, 'Мой профиль')}</h1>
+        <p>{t(language, 'Основная информация об учётной записи и доступе в системе бронирования.')}</p>
       </header>
 
       <article className="user-profile-card">
@@ -59,7 +60,7 @@ function UserProfilePage({ role }) {
             <img src={icon} alt="" />
           </div>
           <div>
-            <span className={`user-profile-role ${role}`}>{profile.role}</span>
+            <span className={`user-profile-role ${role}`}>{t(language, profile.role)}</span>
             <div className="user-profile-name-row">
               <h2>{profile.name}</h2>
               {profile.badge && <span className="profile-admin-badge">{profile.badge}</span>}
@@ -70,21 +71,20 @@ function UserProfilePage({ role }) {
 
         <div className="user-profile-details">
           <div className="user-profile-detail email">
-            <span>Корпоративная почта</span>
-            <strong>{profile.email || 'Не указана в демо-профиле'}</strong>
-            {profile.emailNote && <small>{profile.emailNote}</small>}
+            <span>{t(language, 'Корпоративная почта')}</span>
+            <strong>{profile.email || t(language, 'Не указана в демо-профиле')}</strong>
+            {profile.emailNote && <small>{t(language, profile.emailNote)}</small>}
           </div>
           {profile.details.map((item) => (
             <div className="user-profile-detail" key={item.label}>
-              <span>{item.label}</span>
-              <strong>{item.value}</strong>
+              <span>{t(language, item.label)}</span>
+              <strong>{t(language, item.value)}</strong>
             </div>
           ))}
         </div>
 
         <p className="user-profile-demo-note">
-          Демонстрационные данные интерфейса. Профиль пока не загружается из учётной записи
-          или базы данных.
+          {t(language, 'Демонстрационные данные интерфейса. Профиль пока не загружается из учётной записи или базы данных.')}
         </p>
       </article>
     </section>

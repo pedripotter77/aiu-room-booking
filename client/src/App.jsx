@@ -18,6 +18,7 @@ import ProfileModal from './components/ProfileModal';
 import RoomManagement from './components/RoomManagement';
 import UserProfilePage from './components/UserProfilePage';
 import SettingsModal from './components/SettingsModal';
+import { t } from './i18n';
 
 const TEACHER_NAME = 'Сергей Сергеев';
 const BOOKINGS_STORAGE_KEY = 'aiu-room-booking-bookings';
@@ -230,7 +231,7 @@ function App() {
       window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(bookings));
     } catch (error) {
       console.error('Не удалось сохранить бронирования в браузере:', error);
-      showToast('Не удалось сохранить бронирования в этом браузере');
+      showToast(t(settings.language, 'Не удалось сохранить бронирования в этом браузере'));
     }
   }, [bookings]);
 
@@ -239,7 +240,7 @@ function App() {
       window.localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(roomInventory));
     } catch (error) {
       console.error('Не удалось сохранить каталог кабинетов в браузере:', error);
-      showToast('Не удалось сохранить изменения каталога в этом браузере');
+      showToast(t(settings.language, 'Не удалось сохранить изменения каталога в этом браузере'));
     }
   }, [roomInventory]);
 
@@ -248,9 +249,14 @@ function App() {
       window.localStorage.setItem(ROOM_REQUESTS_STORAGE_KEY, JSON.stringify(roomRequests));
     } catch (error) {
       console.error('Не удалось сохранить запросы на изменение кабинетов:', error);
-      showToast('Не удалось сохранить запросы в этом браузере');
+      showToast(t(settings.language, 'Не удалось сохранить запросы в этом браузере'));
     }
   }, [roomRequests]);
+
+  useEffect(() => {
+    document.documentElement.lang = { KZ: 'kk', RU: 'ru', EN: 'en' }[settings.language] || 'ru';
+    document.title = t(settings.language, 'documentTitle');
+  }, [settings.language]);
 
   useEffect(() => {
     try {
@@ -305,17 +311,17 @@ function App() {
   const handleActivateRoom = (roomId, type) => {
     if (role !== 'admin') return;
     if (!ROOM_TYPES.includes(type)) {
-      showToast('Выберите допустимое предназначение кабинета');
+      showToast(t(settings.language, 'Выберите допустимое предназначение кабинета'));
       return;
     }
     if (roomId % 10 === 6 && type !== 'Лекционный класс') {
-      showToast('Кабинеты с номером на 6 добавляются как лекционные');
+      showToast(t(settings.language, 'Кабинеты с номером на 6 добавляются как лекционные'));
       return;
     }
 
     const room = roomInventory.find((item) => item.id === roomId);
     if (!room || room.configured || room.deleted) {
-      showToast('Этот кабинет нельзя добавить повторно');
+      showToast(t(settings.language, 'Этот кабинет нельзя добавить повторно'));
       return;
     }
 
@@ -335,7 +341,7 @@ function App() {
           : item
       )
     );
-    showToast(`${room.number} добавлен в каталог корпуса 7`);
+    showToast(`${t(settings.language, room.number)} ${t(settings.language, 'добавлен в каталог корпуса 7')}`);
   };
 
   const handleRequestRoomChange = (
@@ -349,11 +355,11 @@ function App() {
     if (role !== 'admin') return false;
     const room = roomInventory.find((item) => item.id === roomId && item.configured);
     if (!room) {
-      showToast('Кабинет не найден или уже удалён');
+      showToast(t(settings.language, 'Кабинет не найден или уже удалён'));
       return false;
     }
     if (!/^\d+$/.test(String(directiveNumber || ''))) {
-      showToast('Номер документа должен содержать только цифры');
+      showToast(t(settings.language, 'Номер документа должен содержать только цифры'));
       return false;
     }
     const parsedDirectiveDate = new Date(`${directiveDate}T00:00:00`);
@@ -362,23 +368,23 @@ function App() {
       Number.isNaN(parsedDirectiveDate.getTime()) ||
       directiveDate > getLocalDate()
     ) {
-      showToast('Укажите корректную дату документа не позднее сегодняшнего дня');
+      showToast(t(settings.language, 'Укажите корректную дату документа не позднее сегодняшнего дня'));
       return false;
     }
     if (!String(reason || '').trim()) {
-      showToast('Укажите основание запроса');
+      showToast(t(settings.language, 'Укажите основание запроса'));
       return false;
     }
     if (action === 'change-type' && (!ROOM_TYPES.includes(requestedType) || requestedType === room.type)) {
-      showToast('Выберите новое предназначение кабинета');
+      showToast(t(settings.language, 'Выберите новое предназначение кабинета'));
       return false;
     }
     if (action !== 'change-type' && action !== 'delete') {
-      showToast('Неизвестный тип запроса');
+      showToast(t(settings.language, 'Неизвестный тип запроса'));
       return false;
     }
     if (roomRequests.some((request) => request.roomId === roomId && request.status === 'pending')) {
-      showToast('Для этого кабинета уже есть запрос на рассмотрении');
+      showToast(t(settings.language, 'Для этого кабинета уже есть запрос на рассмотрении'));
       return false;
     }
     if (
@@ -390,7 +396,7 @@ function App() {
           (booking.status === 'pending' || booking.status === 'approved')
       )
     ) {
-      showToast('Нельзя запросить удаление: у кабинета есть ожидающее или одобренное бронирование');
+      showToast(t(settings.language, 'Нельзя запросить удаление: у кабинета есть ожидающее или одобренное бронирование'));
       return false;
     }
 
@@ -408,7 +414,7 @@ function App() {
       submittedAt: new Date().toISOString(),
     };
     setRoomRequests((previousRequests) => [request, ...previousRequests]);
-    showToast('Запрос отправлен высшему руководству. Кабинет пока не изменён.');
+    showToast(t(settings.language, 'Запрос отправлен высшему руководству. Кабинет пока не изменён.'));
     return true;
   };
 
@@ -426,13 +432,13 @@ function App() {
   const handleSubmitBooking = (event) => {
     event.preventDefault();
     if (!selectedRoom || selectedSlotIndex === null) {
-      showToast('Выберите свободную пару');
+      showToast(t(settings.language, 'Выберите свободную пару'));
       return;
     }
 
     const chosenSlot = selectedRoom.schedule[selectedSlotIndex];
     if (!chosenSlot || chosenSlot.status !== 'free') {
-      showToast('Выбранная пара недоступна');
+      showToast(t(settings.language, 'Выбранная пара недоступна'));
       return;
     }
 
@@ -456,11 +462,9 @@ function App() {
 
     setBookings((previousBookings) => [booking, ...previousBookings]);
 
-    showToast(
-      isTeacher
-        ? `Заявка на ${selectedRoom.number} (${chosenSlot.slot}) отправлена администратору`
-        : `${selectedRoom.number} забронирован на ${chosenSlot.slot}`
-    );
+    showToast(isTeacher
+      ? `${t(settings.language, 'Заявка на')} ${t(settings.language, selectedRoom.number)} (${t(settings.language, chosenSlot.slot)}) ${t(settings.language, 'отправлена администратору')}`
+      : `${t(settings.language, selectedRoom.number)} ${t(settings.language, 'забронирован на')} ${t(settings.language, chosenSlot.slot)}`);
   };
 
   const handleApproveBooking = (bookingId) => {
@@ -472,14 +476,14 @@ function App() {
         item.id === bookingId ? { ...item, status: 'approved' } : item
       )
     );
-    showToast(`Заявка преподавателя ${booking.teacher} одобрена`);
+    showToast(`${t(settings.language, 'Заявка преподавателя')} ${booking.teacher} ${t(settings.language, 'одобрена')}`);
   };
 
   const handleRejectBooking = (bookingId, reason) => {
     const booking = bookings.find((item) => item.id === bookingId);
     if (!booking || booking.status !== 'pending') return;
     if (!reason.trim()) {
-      showToast('Укажите обязательную причину отказа');
+      showToast(t(settings.language, 'Укажите обязательную причину отказа'));
       return;
     }
 
@@ -490,7 +494,7 @@ function App() {
           : item
       )
     );
-    showToast(`Заявка отклонена. Причина будет видна преподавателю.`);
+    showToast(t(settings.language, 'Заявка отклонена. Причина будет видна преподавателю.'));
   };
 
   const openBookingsPage = (page) => {
@@ -558,6 +562,11 @@ function App() {
           language={settings.language}
           onLanguageChange={(language) => setSettings((current) => ({ ...current, language }))}
           notificationsEnabled={settings.notifications}
+          onNotificationClick={() => {
+            showToast(settings.notifications
+              ? t(settings.language, 'notificationTitle')
+              : t(settings.language, 'notificationsDisabled'));
+          }}
         />
 
         {activePage === 'rooms' && (
@@ -568,13 +577,14 @@ function App() {
             activeModal={activeModal}
             onOpenStatusPanel={openStatusPanel}
             onBook={openBookingModal}
+            language={settings.language}
           />
         )}
-        {activePage === 'rules' && <RulesPage onBackToRooms={() => setActivePage('rooms')} />}
-        {activePage === 'contacts' && <ContactsPage onBackToRooms={() => setActivePage('rooms')} />}
-        {activePage === 'my-profile' && <UserProfilePage role={role} />}
+        {activePage === 'rules' && <RulesPage onBackToRooms={() => setActivePage('rooms')} language={settings.language} />}
+        {activePage === 'contacts' && <ContactsPage onBackToRooms={() => setActivePage('rooms')} language={settings.language} />}
+        {activePage === 'my-profile' && <UserProfilePage role={role} language={settings.language} />}
         {activePage === 'my-bookings' && role === 'teacher' && (
-          <BookingDashboard bookings={teacherBookings} />
+          <BookingDashboard bookings={teacherBookings} language={settings.language} />
         )}
         {activePage === 'booking-management' && role === 'admin' && (
           <BookingDashboard
@@ -582,6 +592,7 @@ function App() {
             bookings={bookings}
             onApprove={handleApproveBooking}
             onReject={handleRejectBooking}
+            language={settings.language}
           />
         )}
         {activePage === 'room-management' && role === 'admin' && (
@@ -591,6 +602,7 @@ function App() {
             requests={roomRequests}
             onActivateRoom={handleActivateRoom}
             onRequestChange={handleRequestRoomChange}
+            language={settings.language}
           />
         )}
 
@@ -603,6 +615,7 @@ function App() {
             position={statusPanelPosition}
             onClose={() => setActiveModal(null)}
             onBook={openBookingModal}
+            language={settings.language}
           />
         )}
 
@@ -621,6 +634,7 @@ function App() {
             onSubmit={handleSubmitBooking}
             onClose={() => setBookingRoomId(null)}
             onSelectRoom={setBookingRoomId}
+            language={settings.language}
           />
         )}
 
@@ -636,6 +650,7 @@ function App() {
              onOpenRoomManagement={() => openBookingsPage('room-management')}
              onOpenSettings={() => setActiveModal('settings')}
              currentLanguage={settings.language}
+             language={settings.language}
              onClose={() => setActiveModal(null)}
           />
         )}

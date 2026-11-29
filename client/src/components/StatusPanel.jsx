@@ -1,18 +1,21 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 
-function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook }) {
+function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook, language }) {
   const [statusSearch, setStatusSearch] = useState('');
   const [showAllRooms, setShowAllRooms] = useState(false);
 
   const filteredRooms = rooms.filter((room) =>
-    `${room.number} ${room.type} ${room.status}`.toLowerCase().includes(statusSearch.trim().toLowerCase())
+    `${room.number} ${room.type} ${room.status} ${t(language, room.number)} ${t(language, room.type)} ${t(language, room.status)}`
+      .toLowerCase()
+      .includes(statusSearch.trim().toLowerCase())
   );
   const visibleRooms = showAllRooms ? filteredRooms : filteredRooms.slice(0, 6);
-  const statusHeading = {
-    free: `ВСЕ СВОБОДНЫЕ (${rooms.length})`,
-    busy: `ВСЕ ЗАНЯТЫЕ (${rooms.length})`,
-    booked: `ВСЕ ЗАБРОНИРОВАННЫЕ (${rooms.length})`,
-  }[category];
+  const statusHeading = `${t(language, {
+    free: 'ВСЕ СВОБОДНЫЕ',
+    busy: 'ВСЕ ЗАНЯТЫЕ',
+    booked: 'ВСЕ ЗАБРОНИРОВАННЫЕ',
+  }[category])} (${rooms.length})`;
   const dotColor = { free: 'green', busy: 'red', booked: 'yellow' }[category];
 
   return (
@@ -38,11 +41,11 @@ function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook })
             </h2>
             {category === 'busy' && (
               <>
-                <p>Главный корпус (А) <span>•</span> {rooms.length} кабинетов сейчас заняты</p>
+                <p>{t(language, 'Главный корпус (А)')} <span>•</span> {rooms.length} {t(language, 'кабинетов сейчас заняты')}</p>
                 <div
                   className="occupancy-progress"
                   role="progressbar"
-                  aria-label="Доля занятых кабинетов в списке"
+                  aria-label={t(language, 'Доля занятых кабинетов в списке')}
                   aria-valuemin="0"
                   aria-valuemax="100"
                   aria-valuenow={Math.round((rooms.length / totalRooms) * 100)}
@@ -52,7 +55,7 @@ function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook })
               </>
             )}
           </div>
-          <button className="close-modal-btn" type="button" aria-label="Закрыть" onClick={onClose}>×</button>
+          <button className="close-modal-btn" type="button" aria-label={t(language, 'Закрыть')} onClick={onClose}>×</button>
         </header>
 
         <label className="status-search">
@@ -64,8 +67,8 @@ function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook })
               setStatusSearch(event.target.value);
               setShowAllRooms(false);
             }}
-            placeholder="Поиск по кабинету или описанию..."
-            aria-label="Поиск по кабинету или описанию"
+            placeholder={t(language, 'Поиск по кабинету или описанию...')}
+            aria-label={t(language, 'Поиск по кабинету или описанию...')}
           />
         </label>
 
@@ -74,35 +77,35 @@ function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook })
             <article className="status-room-card" key={room.id}>
               <div className="status-room-info">
                 <div className="status-room-title">
-                  <h3>{room.number}</h3>
-                  <span className="room-type-badge">{room.type}</span>
+                  <h3>{t(language, room.number)}</h3>
+                  <span className="room-type-badge">{t(language, room.type)}</span>
                 </div>
-                <p>{room.status}</p>
+                <p>{t(language, room.status)}</p>
               </div>
               {category === 'free' ? (
                 <button className="modal-action-btn" type="button" onClick={() => onBook(room.id)}>
-                  Забронировать
+                  {t(language, 'Забронировать')}
                 </button>
               ) : (
                 <span className={`room-status-pill ${category === 'busy' ? 'busy' : 'booked'}`}>
                   <span className="dot" />
-                  {category === 'busy' ? 'Занято' : 'Забронировано'}
+                  {category === 'busy' ? t(language, 'Занято') : t(language, 'Забронировано')}
                 </span>
               )}
             </article>
           ))}
           {visibleRooms.length === 0 && (
-            <p className="status-empty-state">По вашему запросу кабинеты не найдены.</p>
+            <p className="status-empty-state">{t(language, 'По вашему запросу кабинеты не найдены.')}</p>
           )}
         </div>
 
         <footer className="status-panel-footer">
           <span>
-            Показано {visibleRooms.length} из {filteredRooms.length} кабинетов <span>•</span> Корпус 7
+            {t(language, 'Показано')} {visibleRooms.length} {t(language, 'из')} {filteredRooms.length} {t(language, 'кабинетов')} • {t(language, 'Корпус')} 7
           </span>
           {filteredRooms.length > 6 && (
             <button type="button" onClick={() => setShowAllRooms((isShowingAll) => !isShowingAll)}>
-              {showAllRooms ? 'Свернуть' : `Все (${filteredRooms.length})`}
+              {showAllRooms ? t(language, 'Свернуть') : `${t(language, 'Все')} (${filteredRooms.length})`}
               <span aria-hidden="true">{showAllRooms ? '↑' : '→'}</span>
             </button>
           )}

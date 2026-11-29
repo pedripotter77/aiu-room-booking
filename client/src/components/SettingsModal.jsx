@@ -1,4 +1,5 @@
 import './SettingsModal.css';
+import { t } from '../i18n';
 
 function SettingsModal({
   settings,
@@ -19,24 +20,24 @@ function SettingsModal({
       >
         <div className="settings-modal-header">
           <div>
-            <span className="settings-kicker">ПАРАМЕТРЫ ИНТЕРФЕЙСА</span>
-            <h2 id="settings-title">Настройки</h2>
+            <span className="settings-kicker">{t(settings.language, 'settingsInterface')}</span>
+            <h2 id="settings-title">{t(settings.language, 'settings')}</h2>
           </div>
-          <button type="button" className="close-modal-btn" aria-label="Закрыть" onClick={onClose}>
+          <button type="button" className="close-modal-btn" aria-label={t(settings.language, 'Закрыть')} onClick={onClose}>
             ✕
           </button>
         </div>
 
         <div className="settings-section">
           <div className="settings-section-heading">
-            <strong>Язык интерфейса</strong>
-            <span>Выберите основной язык</span>
+            <strong>{t(settings.language, 'language')}</strong>
+            <span>{t(settings.language, 'languageHint')}</span>
           </div>
-          <div className="settings-language-list" role="radiogroup" aria-label="Язык интерфейса">
+          <div className="settings-language-list" role="radiogroup" aria-label={t(settings.language, 'language')}>
             {[
-              ['KZ', 'Қазақша'],
-              ['RU', 'Русский'],
-              ['EN', 'English'],
+              ['KZ', t(settings.language, 'Қазақша')],
+              ['RU', t(settings.language, 'Русский')],
+              ['EN', t(settings.language, 'English')],
             ].map(([code, label]) => (
               <button
                 key={code}
@@ -55,13 +56,13 @@ function SettingsModal({
 
         <div className="settings-section">
           <div className="settings-section-heading">
-            <strong>Оформление</strong>
-            <span>Настройте внешний вид приложения</span>
+            <strong>{t(settings.language, 'appearance')}</strong>
+            <span>{t(settings.language, 'appearanceHint')}</span>
           </div>
-          <div className="settings-theme-list" role="radiogroup" aria-label="Тема оформления">
+          <div className="settings-theme-list" role="radiogroup" aria-label={t(settings.language, 'Тема оформления')}>
             {[
-              ['light', 'Светлая'],
-              ['dark', 'Тёмная'],
+              ['light', t(settings.language, 'light')],
+              ['dark', t(settings.language, 'dark')],
             ].map(([theme, label]) => (
               <button
                 key={theme}
@@ -83,8 +84,8 @@ function SettingsModal({
         <div className="settings-section settings-options">
           <label className="settings-option-row">
             <span>
-              <strong>Компактный режим</strong>
-              <small>Уменьшает отступы и высоту элементов</small>
+              <strong>{t(settings.language, 'compact')}</strong>
+              <small>{t(settings.language, 'compactHint')}</small>
             </span>
             <input
               type="checkbox"
@@ -94,8 +95,8 @@ function SettingsModal({
           </label>
           <label className="settings-option-row">
             <span>
-              <strong>Уведомления</strong>
-              <small>Показывать уведомления о бронированиях</small>
+              <strong>{t(settings.language, 'notificationSetting')}</strong>
+              <small>{t(settings.language, 'notificationSettingHint')}</small>
             </span>
             <input
               type="checkbox"
@@ -107,10 +108,10 @@ function SettingsModal({
 
         <div className="settings-modal-footer">
           <button type="button" className="settings-reset-btn" onClick={onReset}>
-            Сбросить
+            {t(settings.language, 'reset')}
           </button>
           <button type="button" className="settings-save-btn" onClick={onClose}>
-            Готово
+            {t(settings.language, 'done')}
           </button>
         </div>
       </div>

@@ -1,4 +1,6 @@
-function RoomsBoard({ freeRooms, busyRooms, bookedRooms, activeModal, onOpenStatusPanel, onBook }) {
+import { t } from '../i18n';
+
+function RoomsBoard({ freeRooms, busyRooms, bookedRooms, activeModal, onOpenStatusPanel, onBook, language }) {
   const columns = [
     { category: 'free', title: 'Свободные', rooms: freeRooms, color: 'green', canBook: true },
     { category: 'busy', title: 'Заняты', rooms: busyRooms, color: 'red' },
@@ -21,17 +23,17 @@ function RoomsBoard({ freeRooms, busyRooms, bookedRooms, activeModal, onOpenStat
                 onClick={(event) => onOpenStatusPanel(category, event)}
               >
                 <span className={`dot ${color}`}></span>
-                <span>{title} ({rooms.length})</span>
+                <span>{t(language, title)} ({rooms.length})</span>
                 <span className="arrow-icon">{isOpen ? '▲' : '▼'}</span>
               </button>
               {room && (
                 <div className="room-card">
-                  <h3>{room.number}</h3>
-                  <p>{room.type}</p>
-                  <span className={`room-subtext ${canBook ? '' : 'muted'}`}>{room.status}</span>
+                  <h3>{t(language, room.number)}</h3>
+                  <p>{t(language, room.type)}</p>
+                  <span className={`room-subtext ${canBook ? '' : 'muted'}`}>{t(language, room.status)}</span>
                   {canBook && (
                     <button className="book-btn" type="button" onClick={() => onBook(room.id)}>
-                      ЗАБРОНИРОВАТЬ
+                      {t(language, 'ЗАБРОНИРОВАТЬ')}
                     </button>
                   )}
                 </div>
