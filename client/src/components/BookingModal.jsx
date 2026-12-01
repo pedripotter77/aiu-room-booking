@@ -4,7 +4,6 @@ function BookingModal({
   selectedRoom,
   selectableRooms,
   role,
-  setRole,
   selectedSlotIndex,
   setSelectedSlotIndex,
   purpose,
@@ -16,6 +15,12 @@ function BookingModal({
   onSelectRoom,
   language,
 }) {
+  const roleLabel = {
+    student: 'Гость / студент',
+    teacher: 'Преподаватель',
+    admin: 'Администратор',
+  }[role];
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <form
@@ -52,36 +57,14 @@ function BookingModal({
 
         <div className="role-switcher-row">
           <span className="role-label">{t(language, 'Роль в системе:')}</span>
-          <div className="role-segmented">
-            <button
-              type="button"
-              className={role === 'student' ? 'active' : ''}
-              onClick={() => setRole('student')}
-            >
-              {t(language, 'Студент')}
-            </button>
-            <button
-              type="button"
-              className={role === 'teacher' ? 'active' : ''}
-              onClick={() => setRole('teacher')}
-            >
-              {t(language, 'Преподаватель')}
-            </button>
-            <button
-              type="button"
-              className={role === 'admin' ? 'active' : ''}
-              onClick={() => setRole('admin')}
-            >
-              {t(language, 'Админ')}
-            </button>
-          </div>
+          <strong>{t(language, roleLabel)}</strong>
         </div>
 
         {role === 'student' && (
           <div className="student-notice-box">
-            <strong>{t(language, 'ⓘ Режим просмотра (Студент)')}</strong>
+            <strong>{t(language, 'ⓘ Режим просмотра')}</strong>
             <p>
-              {t(language, 'Студентам доступен только просмотр расписания. Прямое бронирование закрыто. Если вам нужна аудитория для кружка или проекта, обратитесь к преподавателю или куратору.')}
+              {t(language, 'Для отправки заявки войдите как преподаватель')}
             </p>
           </div>
         )}

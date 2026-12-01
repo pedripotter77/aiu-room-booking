@@ -19,10 +19,16 @@ import RoomManagement from './components/RoomManagement';
 import UserProfilePage from './components/UserProfilePage';
 import SettingsModal from './components/SettingsModal';
 import { t } from './i18n';
-import { createBooking, fetchBookings, fetchRooms } from './api/rooms';
+import {
+  createBooking,
+  fetchBookings,
+  fetchCurrentUser,
+  fetchRooms,
+  login,
+  logout,
+  updateBookingDecision,
+} from './api/rooms';
 
-const TEACHER_NAME = 'Сергей Сергеев';
-const TEACHER_DATABASE_USER_ID = 2;
 const BOOKINGS_STORAGE_KEY = 'aiu-room-booking-bookings';
 const ROOMS_STORAGE_KEY = 'aiu-room-booking-inventory';
 const ROOM_REQUESTS_STORAGE_KEY = 'aiu-room-change-requests';
@@ -95,11 +101,14 @@ function mapApiBooking(booking) {
   const exactSlot = slotIndices
     .map((index) => room.schedule[index])
     .find((slot) => slot.start === startTime && slot.end === endTime);
-  const [purpose, ...assigneeParts] = booking.discipline.split(' — ');
+  const discipline =
+    booking.discipline || (booking.status === 'pending' ? 'Заявка на бронирование' : 'Забронировано');
+  const [purpose, ...assigneeParts] = discipline.split(' — ');
 
   return {
     id: `database-booking-${booking.id}`,
     databaseId: booking.id,
+    userId: booking.user_id,
     teacher: booking.user_name,
     roomId,
     roomNumber: `Кабинет ${booking.room_number}`,
@@ -110,7 +119,7 @@ function mapApiBooking(booking) {
     purpose,
     assignee: assigneeParts.join(' — ') || '—',
     status: booking.status,
-    rejectionReason: '',
+    rejectionReason: booking.rejection_reason || '',
     previousSlotStatus: 'free',
     previousSlotNote: 'СВОБОДНО (ДОСТУПНО К ЗАКРЕПЛЕНИЮ)',
     createdAt: '',
@@ -194,7 +203,10 @@ function App() {
   const [profilePosition, setProfilePosition] = useState({ top: 0, left: 0, maxHeight: 0 });
   const [settings, setSettings] = useState(loadSettings);
   const [bookingRoomId, setBookingRoomId] = useState(null);
-  const [role, setRole] = useState('teacher');
+  const [authUser, setAuthUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
+  const role = authUser?.role || 'student';
   const [selectedSlotIndex, setSelectedSlotIndex] = useState(null);
   const [purpose, setPurpose] = useState('Открытая лекция / Высшая математика');
   const [assigneeOrGroup, setAssigneeOrGroup] = useState('ИС 24-А');
@@ -213,27 +225,55 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
 
-    Promise.all([fetchRooms(controller.signal), fetchBookings(controller.signal)])
-      .then(([loadedRooms, loadedBookings]) => {
+    fetchRooms(controller.signal)
+      .then((loadedRooms) => {
         setApiRooms(loadedRooms);
-        const apiRoomNumbers = new Set(loadedRooms.map((room) => String(room.room_number)));
-        const mappedBookings = loadedBookings.map(mapApiBooking);
-        setBookings((previousBookings) => [
-          ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
-          ...mappedBookings,
-        ]);
-        console.info(
-          `Загружено из API: ${loadedRooms.length} кабинетов, ${loadedBookings.length} бронирований`
-        );
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        console.error('Не удалось загрузить данные из API:', error);
+        console.error('Не удалось загрузить кабинеты из API:', error);
         setApiError(error.message);
       });
 
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCurrentUser(controller.signal)
+      .then(setAuthUser)
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Не удалось восстановить сессию:', error);
+        setAuthError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAuthLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchBookings(controller.signal)
+      .then((loadedBookings) => {
+        const apiRoomNumbers = new Set(apiRooms.map((room) => String(room.room_number)));
+        const mappedBookings = loadedBookings.map(mapApiBooking);
+        setBookings((previousBookings) => [
+          ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
+          ...mappedBookings,
+        ]);
+        console.info(`Загружено из API: ${loadedBookings.length} бронирований`);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Не удалось загрузить бронирования из API:', error);
+        setApiError(error.message);
+      });
+
+    return () => controller.abort();
+  }, [apiRooms, authUser]);
 
   const managedRooms = useMemo(
     () =>
@@ -269,7 +309,11 @@ function App() {
         }),
     [managedRooms, apiRoomsByNumber]
   );
-  const teacherBookings = bookings.filter((booking) => booking.teacher === TEACHER_NAME);
+  const teacherBookings = bookings.filter((booking) =>
+    booking.databaseId
+      ? booking.userId === authUser?.id
+      : authUser && booking.teacher === authUser.name
+  );
   const bookingCounts = (role === 'admin' ? bookings : teacherBookings).reduce(
     (counts, booking) => ({ ...counts, [booking.status]: counts[booking.status] + 1 }),
     { pending: 0, approved: 0, rejected: 0 }
@@ -333,7 +377,10 @@ function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(bookings));
+      window.localStorage.setItem(
+        BOOKINGS_STORAGE_KEY,
+        JSON.stringify(bookings.filter((booking) => !booking.databaseId))
+      );
     } catch (error) {
       console.error('Не удалось сохранить бронирования в браузере:', error);
       showToast(t(settings.language, 'Не удалось сохранить бронирования в этом браузере'));
@@ -397,19 +444,41 @@ function App() {
     }, 3200);
   };
 
-  const handleRoleChange = (nextRole) => {
-    setRole(nextRole);
-    if (activePage === 'my-profile') {
-      return;
+  const replaceDatabaseBookings = (loadedBookings) => {
+    const apiRoomNumbers = new Set(apiRooms.map((room) => String(room.room_number)));
+    setBookings((previousBookings) => [
+      ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
+      ...loadedBookings.map(mapApiBooking),
+    ]);
+  };
+
+  const handleLogin = async (credentials) => {
+    setAuthError(null);
+    try {
+      const user = await login(credentials.username, credentials.password);
+      setAuthUser(user);
+      showToast(`${t(settings.language, 'Вход выполнен')}: ${user.name}`);
+      return true;
+    } catch (error) {
+      console.error('Не удалось выполнить вход:', error);
+      setAuthError(error.message);
+      return false;
     }
-    if (nextRole === 'admin' && activePage === 'my-bookings') {
-      setActivePage('booking-management');
-    } else if (nextRole !== 'admin' && activePage === 'booking-management') {
-      setActivePage(nextRole === 'teacher' ? 'my-bookings' : 'rooms');
-    } else if (nextRole === 'student' && activePage === 'my-bookings') {
-      setActivePage('rooms');
-    } else if (nextRole !== 'admin' && activePage === 'room-management') {
-      setActivePage('rooms');
+  };
+
+  const handleLogout = async () => {
+    setAuthError(null);
+    try {
+      await logout();
+      setAuthUser(null);
+      replaceDatabaseBookings(await fetchBookings());
+      if (activePage === 'booking-management' || activePage === 'my-bookings' || activePage === 'room-management') {
+        setActivePage('rooms');
+      }
+      showToast(t(settings.language, 'Вы вышли из системы'));
+    } catch (error) {
+      console.error('Не удалось выйти из системы:', error);
+      setAuthError(error.message);
     }
   };
 
@@ -548,7 +617,11 @@ function App() {
     }
 
     if (role !== 'teacher') {
-      showToast(t(settings.language, 'Отправка бронирований администратора через API пока не подключена'));
+      showToast(
+        role === 'admin'
+          ? t(settings.language, 'Прямое бронирование администратора через API пока не подключено')
+          : t(settings.language, 'Для отправки заявки войдите как преподаватель')
+      );
       return;
     }
     if (!selectedRoom.databaseId) {
@@ -568,7 +641,6 @@ function App() {
     try {
       const apiResult = await createBooking({
         room_id: selectedRoom.databaseId,
-        user_id: TEACHER_DATABASE_USER_ID,
         discipline: `${purposeValue} — ${assigneeValue}`,
         start_time: `${bookingDate} ${chosenSlot.start}:00`,
         end_time: `${bookingDate} ${chosenSlot.end}:00`,
@@ -587,7 +659,8 @@ function App() {
     const booking = {
       id: `database-booking-${databaseBookingId}`,
       databaseId: databaseBookingId,
-      teacher: TEACHER_NAME,
+      userId: authUser.id,
+      teacher: authUser.name,
       roomId: selectedRoom.id,
       roomNumber: selectedRoom.number,
       date: bookingDate,
@@ -609,12 +682,26 @@ function App() {
     );
   };
 
-  const handleApproveBooking = (bookingId) => {
+  const handleApproveBooking = async (bookingId) => {
     const booking = bookings.find((item) => item.id === bookingId);
-    if (!booking || booking.status !== 'pending') return;
+    if (!booking || booking.status !== 'pending') return false;
     if (booking.databaseId) {
-      showToast(t(settings.language, 'Решение по заявкам из PostgreSQL пока не подключено'));
-      return;
+      try {
+        const result = await updateBookingDecision(booking.databaseId, 'approved');
+        setBookings((previousBookings) =>
+          previousBookings.map((item) =>
+            item.databaseId === booking.databaseId
+              ? { ...item, status: result.status, rejectionReason: '' }
+              : item
+          )
+        );
+        showToast(`${t(settings.language, 'Заявка преподавателя')} ${booking.teacher} ${t(settings.language, 'одобрена')}`);
+        return true;
+      } catch (error) {
+        console.error('Не удалось одобрить заявку:', error);
+        showToast(error.message);
+        return false;
+      }
     }
 
     setBookings((previousBookings) =>
@@ -623,18 +710,33 @@ function App() {
       )
     );
     showToast(`${t(settings.language, 'Заявка преподавателя')} ${booking.teacher} ${t(settings.language, 'одобрена')}`);
+    return true;
   };
 
-  const handleRejectBooking = (bookingId, reason) => {
+  const handleRejectBooking = async (bookingId, reason) => {
     const booking = bookings.find((item) => item.id === bookingId);
-    if (!booking || booking.status !== 'pending') return;
-    if (booking.databaseId) {
-      showToast(t(settings.language, 'Решение по заявкам из PostgreSQL пока не подключено'));
-      return;
-    }
+    if (!booking || booking.status !== 'pending') return false;
     if (!reason.trim()) {
       showToast(t(settings.language, 'Укажите обязательную причину отказа'));
-      return;
+      return false;
+    }
+    if (booking.databaseId) {
+      try {
+        const result = await updateBookingDecision(booking.databaseId, 'rejected', reason.trim());
+        setBookings((previousBookings) =>
+          previousBookings.map((item) =>
+            item.databaseId === booking.databaseId
+              ? { ...item, status: result.status, rejectionReason: result.rejection_reason }
+              : item
+          )
+        );
+        showToast(t(settings.language, 'Заявка отклонена. Причина будет видна преподавателю.'));
+        return true;
+      } catch (error) {
+        console.error('Не удалось отклонить заявку:', error);
+        showToast(error.message);
+        return false;
+      }
     }
 
     setBookings((previousBookings) =>
@@ -645,6 +747,7 @@ function App() {
       )
     );
     showToast(t(settings.language, 'Заявка отклонена. Причина будет видна преподавателю.'));
+    return true;
   };
 
   const openBookingsPage = (page) => {
@@ -780,7 +883,6 @@ function App() {
             selectedRoom={selectedRoom}
             selectableRooms={selectableRooms}
             role={role}
-            setRole={handleRoleChange}
             selectedSlotIndex={selectedSlotIndex}
             setSelectedSlotIndex={setSelectedSlotIndex}
             purpose={purpose}
@@ -796,8 +898,11 @@ function App() {
 
          {activeModal === 'profile' && (
            <ProfileModal
-             role={role}
-             setRole={handleRoleChange}
+             user={authUser}
+             authLoading={authLoading}
+             loginError={authError}
+             onLogin={handleLogin}
+             onLogout={handleLogout}
              position={profilePosition}
              bookingCounts={bookingCounts}
              onOpenMyProfile={() => openBookingsPage('my-profile')}

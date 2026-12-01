@@ -1,3 +1,14 @@
+async function getErrorMessage(response, fallback) {
+  const body = await response.text();
+  if (!body) return fallback;
+  try {
+    const parsed = JSON.parse(body);
+    return parsed.error || parsed.message || fallback;
+  } catch {
+    return body;
+  }
+}
+
 export async function fetchRooms(signal) {
   const response = await fetch('/api/rooms', { signal });
 
@@ -30,6 +41,34 @@ export async function fetchBookings(signal) {
   return bookings;
 }
 
+export async function fetchCurrentUser(signal) {
+  const response = await fetch('/api/auth/me', { signal });
+  if (response.status === 401) return null;
+  if (!response.ok) {
+    throw new Error(await response.text() || `Не удалось проверить вход: HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function login(username, password) {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response, `Не удалось войти: HTTP ${response.status}`));
+  }
+  return response.json();
+}
+
+export async function logout() {
+  const response = await fetch('/api/auth/logout', { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response, `Не удалось выйти: HTTP ${response.status}`));
+  }
+}
+
 export async function createBooking(booking) {
   const response = await fetch('/api/bookings', {
     method: 'POST',
@@ -38,7 +77,7 @@ export async function createBooking(booking) {
   });
 
   if (!response.ok) {
-    const message = await response.text();
+    const message = await getErrorMessage(response, `Не удалось отправить бронь: HTTP ${response.status}`);
     const error = new Error(message || `Не удалось отправить бронь: HTTP ${response.status}`);
     error.status = response.status;
     throw error;
@@ -50,4 +89,19 @@ export async function createBooking(booking) {
   }
 
   return result;
+}
+
+export async function updateBookingDecision(bookingId, status, rejectionReason = '') {
+  const response = await fetch(`/api/bookings/${bookingId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, rejection_reason: rejectionReason }),
+  });
+  if (!response.ok) {
+    const message = await getErrorMessage(response, `Не удалось сохранить решение: HTTP ${response.status}`);
+    const error = new Error(message || `Не удалось сохранить решение: HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
 }

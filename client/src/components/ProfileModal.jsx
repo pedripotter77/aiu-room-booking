@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import icon from '../assets/profile_icon.png';
 import './ProfileModal.css';
 import { t } from '../i18n';
@@ -41,8 +42,11 @@ const PROFILE_DATA = {
 };
 
 function ProfileModal({
-  role,
-  setRole,
+  user,
+  authLoading,
+  loginError,
+  onLogin,
+  onLogout,
   position,
   bookingCounts,
   onOpenMyProfile,
@@ -54,7 +58,35 @@ function ProfileModal({
   language,
   onClose,
 }) {
-    const current = PROFILE_DATA[role];
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const role = user?.role || 'student';
+    const current = user
+      ? {
+          ...(PROFILE_DATA[role] || {}),
+          name: user.name,
+          handle: `@${user.username}`,
+          onlineDot: true,
+        }
+      : {
+          name: 'Гость',
+          handle: 'Вход не выполнен',
+          badge: null,
+          onlineDot: false,
+          meta: [{ label: 'Доступ:', value: 'Войдите в аккаунт для бронирования' }],
+        };
+    const roleLabel = role === 'admin' ? 'Администратор системы' : 'Преподаватель';
+
+    const handleSubmit = async (event) => {
+      event.preventDefault();
+      setSubmitting(true);
+      try {
+        if (await onLogin({ username, password })) setPassword('');
+      } finally {
+        setSubmitting(false);
+      }
+    };
 
     return (
         <div className="profile-overlay" onClick={onClose}>
@@ -78,30 +110,8 @@ function ProfileModal({
         </div>
 
         <div className="profile-role-section">
-          <div className="profile-role-caption">{t(language, 'ВЫБОР РОЛИ ДЛЯ ПРОВЕРКИ ИНТЕРФЕЙСА:')}</div>
-          <div className="profile-role-tabs">
-            <button
-              type="button"
-              className={role === 'student' ? 'active' : ''}
-              onClick={() => setRole('student')}
-            >
-              {t(language, 'Студент')}
-            </button>
-            <button
-              type="button"
-              className={role === 'teacher' ? 'active' : ''}
-              onClick={() => setRole('teacher')}
-            >
-              {t(language, 'Преподаватель')}
-            </button>
-            <button
-              type="button"
-              className={role === 'admin' ? 'active' : ''}
-              onClick={() => setRole('admin')}
-            >
-              {t(language, 'Админ')}
-            </button>
-          </div>
+          <div className="profile-role-caption">{t(language, 'Роль в системе')}</div>
+          <strong>{t(language, user ? roleLabel : 'Гость')}</strong>
         </div>
 
         <div className="profile-user-block">
@@ -127,13 +137,41 @@ function ProfileModal({
           ))}
         </div>
 
+        {!user && (
+          <form className="profile-login-form" onSubmit={handleSubmit}>
+            <label>
+              {t(language, 'Логин')}
+              <input
+                autoComplete="username"
+                required
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+            </label>
+            <label>
+              {t(language, 'Пароль')}
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            {loginError && <p className="profile-login-error" role="alert">{loginError}</p>}
+            <button type="submit" className="profile-login-btn" disabled={submitting || authLoading}>
+              {t(language, authLoading ? 'Проверяем сессию...' : submitting ? 'Вход...' : 'Войти')}
+            </button>
+          </form>
+        )}
+
         <div className="profile-actions-list">
           <button type="button" className="profile-action-row" onClick={onOpenMyProfile}>
             <span>{t(language, 'Мой профиль')}</span>
             {role !== 'student' && <span className="chevron">›</span>}
           </button>
 
-          {role === 'student' && (
+          {!user && (
             <div className="profile-action-row disabled">
               <div>
                 <div className="profile-disabled-title">{t(language, '🔒 Мои бронирования')}</div>
@@ -195,9 +233,11 @@ function ProfileModal({
           <span>
             {t(language, 'Язык:')} <strong>{currentLanguage}</strong>
           </span>
-          <button type="button" className="profile-logout-btn">
-            {t(language, 'Выйти')}
-          </button>
+          {user && (
+            <button type="button" className="profile-logout-btn" onClick={onLogout}>
+              {t(language, 'Выйти')}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -16,11 +16,11 @@ function formatBookingDate(date, language) {
 }
 
 function BookingCard({ booking, adminView, onApprove, onReject, language }) {
-  const handleReject = (event) => {
+  const handleReject = async (event) => {
     event.preventDefault();
-    const reason = new FormData(event.currentTarget).get('rejection-reason');
-    onReject(booking.id, String(reason || '').trim());
-    event.currentTarget.reset();
+    const form = event.currentTarget;
+    const reason = new FormData(form).get('rejection-reason');
+    if (await onReject(booking.id, String(reason || '').trim())) form.reset();
   };
 
   return (
@@ -49,13 +49,7 @@ function BookingCard({ booking, adminView, onApprove, onReject, language }) {
         </div>
       )}
 
-      {adminView && booking.status === 'pending' && booking.databaseId && (
-        <p className="booking-data-notice">
-          {t(language, 'Эта заявка загружена из PostgreSQL; одобрение и отклонение через API пока не подключены.')}
-        </p>
-      )}
-
-      {adminView && booking.status === 'pending' && !booking.databaseId && (
+      {adminView && booking.status === 'pending' && (
         <div className="booking-review-actions">
           <button
             type="button"
@@ -111,7 +105,7 @@ function BookingDashboard({ adminView, bookings, onApprove, onReject, language }
           {t(
             language,
             hasDatabaseBookings
-              ? 'Данные из PostgreSQL доступны для просмотра; управление ими через API пока не подключено.'
+              ? 'Решения по заявкам из PostgreSQL сохраняются в базе данных.'
               : 'Демо-режим: заявки сохраняются в этом браузере и не синхронизируются между устройствами.'
           )}
         </p>

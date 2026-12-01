@@ -16,8 +16,14 @@ CREATE TABLE rooms (
 CREATE TABLE users (
    id SERIAL PRIMARY KEY,
    name VARCHAR(100) NOT NULL,
-   role VARCHAR(50) NOT NULL
+   role VARCHAR(50) NOT NULL,
+   username VARCHAR(80),
+   password_hash TEXT
 );
+
+CREATE UNIQUE INDEX users_username_unique
+   ON users (username)
+   WHERE username IS NOT NULL;
 
 CREATE TABLE bookings (
    id SERIAL PRIMARY KEY,
@@ -25,6 +31,7 @@ CREATE TABLE bookings (
    user_id INT REFERENCES users(id) ON DELETE CASCADE,
    discipline VARCHAR(150),
    status VARCHAR(30) DEFAULT 'pending',
+   rejection_reason TEXT,
    start_time TIMESTAMP NOT NULL,
    end_time TIMESTAMP NOT NULL,  
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
