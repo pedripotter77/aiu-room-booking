@@ -19,8 +19,10 @@ import RoomManagement from './components/RoomManagement';
 import UserProfilePage from './components/UserProfilePage';
 import SettingsModal from './components/SettingsModal';
 import { t } from './i18n';
+import { createBooking, fetchRooms } from './api/rooms';
 
 const TEACHER_NAME = 'Сергей Сергеев';
+const TEACHER_DATABASE_USER_ID = 2;
 const BOOKINGS_STORAGE_KEY = 'aiu-room-booking-bookings';
 const ROOMS_STORAGE_KEY = 'aiu-room-booking-inventory';
 const ROOM_REQUESTS_STORAGE_KEY = 'aiu-room-change-requests';
@@ -94,6 +96,17 @@ function loadRoomInventory() {
         lastDirective: undefined,
       };
     }
+    if (originalRoom && room.id === 404) {
+      const storedSchedule = Array.isArray(room.schedule) ? room.schedule : [];
+      return {
+        ...room,
+        schedule: originalRoom.schedule.map((slot, index) => ({
+          ...slot,
+          status: storedSchedule[index]?.status ?? slot.status,
+          note: storedSchedule[index]?.note ?? slot.note,
+        })),
+      };
+    }
     return room;
   });
 }
@@ -134,6 +147,8 @@ function App() {
   const [purpose, setPurpose] = useState('Открытая лекция / Высшая математика');
   const [assigneeOrGroup, setAssigneeOrGroup] = useState('ИС 24-А');
   const [toast, setToast] = useState(null);
+  const [apiRooms, setApiRooms] = useState([]);
+  const [apiError, setApiError] = useState(null);
   const [bookings, setBookings] = useState(() =>
     readStoredArray(BOOKINGS_STORAGE_KEY, INITIAL_BOOKINGS)
   );
@@ -143,6 +158,23 @@ function App() {
   const [roomRequests, setRoomRequests] = useState(() =>
     readStoredArray(ROOM_REQUESTS_STORAGE_KEY, [])
   );
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchRooms(controller.signal)
+      .then((loadedRooms) => {
+        setApiRooms(loadedRooms);
+        console.info(`Загружено кабинетов из API: ${loadedRooms.length}`);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Не удалось загрузить кабинеты из API:', error);
+        setApiError(error.message);
+      });
+
+    return () => controller.abort();
+  }, []);
+
   const managedRooms = useMemo(
     () =>
       roomInventory.map((room) => {
@@ -163,7 +195,20 @@ function App() {
       }),
     [roomInventory, bookings, roomRequests]
   );
-  const rooms = managedRooms.filter((room) => room.configured && !room.deleted);
+  const apiRoomsByNumber = useMemo(
+    () => new Map(apiRooms.map((room) => [String(room.room_number), room])),
+    [apiRooms]
+  );
+  const rooms = useMemo(
+    () =>
+      managedRooms
+        .filter((room) => room.configured && !room.deleted)
+        .map((room) => {
+          const apiRoom = apiRoomsByNumber.get(String(room.id));
+          return apiRoom ? { ...room, databaseId: apiRoom.id } : room;
+        }),
+    [managedRooms, apiRoomsByNumber]
+  );
   const teacherBookings = bookings.filter((booking) => booking.teacher === TEACHER_NAME);
   const bookingCounts = (role === 'admin' ? bookings : teacherBookings).reduce(
     (counts, booking) => ({ ...counts, [booking.status]: counts[booking.status] + 1 }),
@@ -429,7 +474,7 @@ function App() {
     setBookingRoomId(fallbackId);
   };
 
-  const handleSubmitBooking = (event) => {
+  const handleSubmitBooking = async (event) => {
     event.preventDefault();
     if (!selectedRoom || selectedSlotIndex === null) {
       showToast(t(settings.language, 'Выберите свободную пару'));
@@ -442,18 +487,52 @@ function App() {
       return;
     }
 
-    const isTeacher = role === 'teacher';
+    if (role !== 'teacher') {
+      showToast(t(settings.language, 'Отправка бронирований администратора через API пока не подключена'));
+      return;
+    }
+    if (!selectedRoom.databaseId) {
+      showToast(t(settings.language, 'Через API пока подключён только кабинет 404'));
+      return;
+    }
+    if (!chosenSlot.start || !chosenSlot.end) {
+      showToast(t(settings.language, 'У выбранной пары не заданы точные границы времени'));
+      return;
+    }
+
+    const bookingDate = getLocalDate();
+    const purposeValue = purpose.trim() || 'Не указана';
+    const assigneeValue = assigneeOrGroup.trim() || 'Не указана';
+
+    try {
+      await createBooking({
+        room_id: selectedRoom.databaseId,
+        user_id: TEACHER_DATABASE_USER_ID,
+        discipline: `${purposeValue} — ${assigneeValue}`,
+        start_time: `${bookingDate} ${chosenSlot.start}:00`,
+        end_time: `${bookingDate} ${chosenSlot.end}:00`,
+      });
+    } catch (error) {
+      console.error('Не удалось создать бронирование через API:', error);
+      showToast(
+        error.status === 409
+          ? t(settings.language, 'Кабинет уже занят на выбранное время')
+          : `${t(settings.language, 'Не удалось отправить заявку')}: ${error.message}`
+      );
+      return;
+    }
+
     const booking = {
       id: `booking-${Date.now()}`,
-      teacher: isTeacher ? TEACHER_NAME : 'Администратор AIU',
+      teacher: TEACHER_NAME,
       roomId: selectedRoom.id,
       roomNumber: selectedRoom.number,
-      date: getLocalDate(),
+      date: bookingDate,
       slotIndex: selectedSlotIndex,
       slot: chosenSlot.slot,
-      purpose: purpose.trim() || 'Не указана',
-      assignee: assigneeOrGroup.trim() || 'Не указана',
-      status: isTeacher ? 'pending' : 'approved',
+      purpose: purposeValue,
+      assignee: assigneeValue,
+      status: 'pending',
       rejectionReason: '',
       previousSlotStatus: chosenSlot.status,
       previousSlotNote: chosenSlot.note,
@@ -462,9 +541,9 @@ function App() {
 
     setBookings((previousBookings) => [booking, ...previousBookings]);
 
-    showToast(isTeacher
-      ? `${t(settings.language, 'Заявка на')} ${t(settings.language, selectedRoom.number)} (${t(settings.language, chosenSlot.slot)}) ${t(settings.language, 'отправлена администратору')}`
-      : `${t(settings.language, selectedRoom.number)} ${t(settings.language, 'забронирован на')} ${t(settings.language, chosenSlot.slot)}`);
+    showToast(
+      `${t(settings.language, 'Заявка на')} ${t(settings.language, selectedRoom.number)} (${t(settings.language, chosenSlot.slot)}) ${t(settings.language, 'отправлена администратору')}`
+    );
   };
 
   const handleApproveBooking = (bookingId) => {
@@ -547,7 +626,13 @@ function App() {
         settings.compact ? 'compact-mode' : '',
       ].filter(Boolean).join(' ')}
     >
-      {toast && <div className="toast-banner">{toast}</div>}
+      {toast ? (
+        <div className="toast-banner">{toast}</div>
+      ) : apiError ? (
+        <div className="toast-banner" role="alert">
+          Не удалось загрузить кабинеты из API: {apiError}
+        </div>
+      ) : null}
 
       <main className="content-area">
         <Header
