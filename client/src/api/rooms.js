@@ -14,6 +14,22 @@ export async function fetchRooms(signal) {
   return rooms;
 }
 
+export async function fetchBookings(signal) {
+  const response = await fetch('/api/bookings', { signal });
+
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(message || `Не удалось загрузить бронирования: HTTP ${response.status}`);
+  }
+
+  const bookings = await response.json();
+  if (!Array.isArray(bookings)) {
+    throw new Error('API вернуло некорректный список бронирований');
+  }
+
+  return bookings;
+}
+
 export async function createBooking(booking) {
   const response = await fetch('/api/bookings', {
     method: 'POST',
@@ -28,5 +44,10 @@ export async function createBooking(booking) {
     throw error;
   }
 
-  return response.json();
+  const result = await response.json();
+  if (!Number.isInteger(result.booking_id)) {
+    throw new Error('API не вернуло ID созданного бронирования');
+  }
+
+  return result;
 }

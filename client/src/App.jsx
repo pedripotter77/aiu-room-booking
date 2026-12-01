@@ -19,7 +19,7 @@ import RoomManagement from './components/RoomManagement';
 import UserProfilePage from './components/UserProfilePage';
 import SettingsModal from './components/SettingsModal';
 import { t } from './i18n';
-import { createBooking, fetchRooms } from './api/rooms';
+import { createBooking, fetchBookings, fetchRooms } from './api/rooms';
 
 const TEACHER_NAME = 'Сергей Сергеев';
 const TEACHER_DATABASE_USER_ID = 2;
@@ -64,6 +64,57 @@ function getLocalDate() {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function getMinutesFromTime(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function mapApiBooking(booking) {
+  const roomId = Number(booking.room_number);
+  const room = ROOMS_DATA.find((item) => item.id === roomId);
+  const bookingDate = booking.start_time.slice(0, 10);
+  const startTime = booking.start_time.slice(11, 16);
+  const endTime = booking.end_time.slice(11, 16);
+  const bookingStart = getMinutesFromTime(startTime);
+  const bookingEnd = getMinutesFromTime(endTime);
+  const slotIndices = room
+    ? room.schedule.reduce((indices, slot, index) => {
+        if (
+          slot.start &&
+          slot.end &&
+          getMinutesFromTime(slot.start) < bookingEnd &&
+          getMinutesFromTime(slot.end) > bookingStart
+        ) {
+          indices.push(index);
+        }
+        return indices;
+      }, [])
+    : [];
+  const exactSlot = slotIndices
+    .map((index) => room.schedule[index])
+    .find((slot) => slot.start === startTime && slot.end === endTime);
+  const [purpose, ...assigneeParts] = booking.discipline.split(' — ');
+
+  return {
+    id: `database-booking-${booking.id}`,
+    databaseId: booking.id,
+    teacher: booking.user_name,
+    roomId,
+    roomNumber: `Кабинет ${booking.room_number}`,
+    date: bookingDate,
+    slotIndex: slotIndices[0] ?? -1,
+    slotIndices,
+    slot: exactSlot ? exactSlot.slot : `${startTime} – ${endTime}`,
+    purpose,
+    assignee: assigneeParts.join(' — ') || '—',
+    status: booking.status,
+    rejectionReason: '',
+    previousSlotStatus: 'free',
+    previousSlotNote: 'СВОБОДНО (ДОСТУПНО К ЗАКРЕПЛЕНИЮ)',
+    createdAt: '',
+  };
 }
 
 function loadRoomInventory() {
@@ -113,10 +164,11 @@ function loadRoomInventory() {
 
 function applyBookingToRooms(rooms, booking, status) {
   if (booking.date !== getLocalDate()) return rooms;
+  const slotIndices = booking.slotIndices || [booking.slotIndex];
   return rooms.map((room) => {
     if (room.id !== booking.roomId || !Array.isArray(room.schedule)) return room;
     const schedule = room.schedule.map((slot, index) => {
-      if (index !== booking.slotIndex) return slot;
+      if (!slotIndices.includes(index)) return slot;
       if (status === 'rejected') {
         return {
           ...slot,
@@ -161,14 +213,22 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetchRooms(controller.signal)
-      .then((loadedRooms) => {
+    Promise.all([fetchRooms(controller.signal), fetchBookings(controller.signal)])
+      .then(([loadedRooms, loadedBookings]) => {
         setApiRooms(loadedRooms);
-        console.info(`Загружено кабинетов из API: ${loadedRooms.length}`);
+        const apiRoomNumbers = new Set(loadedRooms.map((room) => String(room.room_number)));
+        const mappedBookings = loadedBookings.map(mapApiBooking);
+        setBookings((previousBookings) => [
+          ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
+          ...mappedBookings,
+        ]);
+        console.info(
+          `Загружено из API: ${loadedRooms.length} кабинетов, ${loadedBookings.length} бронирований`
+        );
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        console.error('Не удалось загрузить кабинеты из API:', error);
+        console.error('Не удалось загрузить данные из API:', error);
         setApiError(error.message);
       });
 
@@ -504,14 +564,16 @@ function App() {
     const purposeValue = purpose.trim() || 'Не указана';
     const assigneeValue = assigneeOrGroup.trim() || 'Не указана';
 
+    let databaseBookingId;
     try {
-      await createBooking({
+      const apiResult = await createBooking({
         room_id: selectedRoom.databaseId,
         user_id: TEACHER_DATABASE_USER_ID,
         discipline: `${purposeValue} — ${assigneeValue}`,
         start_time: `${bookingDate} ${chosenSlot.start}:00`,
         end_time: `${bookingDate} ${chosenSlot.end}:00`,
       });
+      databaseBookingId = apiResult.booking_id;
     } catch (error) {
       console.error('Не удалось создать бронирование через API:', error);
       showToast(
@@ -523,7 +585,8 @@ function App() {
     }
 
     const booking = {
-      id: `booking-${Date.now()}`,
+      id: `database-booking-${databaseBookingId}`,
+      databaseId: databaseBookingId,
       teacher: TEACHER_NAME,
       roomId: selectedRoom.id,
       roomNumber: selectedRoom.number,
@@ -549,6 +612,10 @@ function App() {
   const handleApproveBooking = (bookingId) => {
     const booking = bookings.find((item) => item.id === bookingId);
     if (!booking || booking.status !== 'pending') return;
+    if (booking.databaseId) {
+      showToast(t(settings.language, 'Решение по заявкам из PostgreSQL пока не подключено'));
+      return;
+    }
 
     setBookings((previousBookings) =>
       previousBookings.map((item) =>
@@ -561,6 +628,10 @@ function App() {
   const handleRejectBooking = (bookingId, reason) => {
     const booking = bookings.find((item) => item.id === bookingId);
     if (!booking || booking.status !== 'pending') return;
+    if (booking.databaseId) {
+      showToast(t(settings.language, 'Решение по заявкам из PostgreSQL пока не подключено'));
+      return;
+    }
     if (!reason.trim()) {
       showToast(t(settings.language, 'Укажите обязательную причину отказа'));
       return;
@@ -630,7 +701,7 @@ function App() {
         <div className="toast-banner">{toast}</div>
       ) : apiError ? (
         <div className="toast-banner" role="alert">
-          Не удалось загрузить кабинеты из API: {apiError}
+          Не удалось загрузить данные из API: {apiError}
         </div>
       ) : null}
 

@@ -49,7 +49,13 @@ function BookingCard({ booking, adminView, onApprove, onReject, language }) {
         </div>
       )}
 
-      {adminView && booking.status === 'pending' && (
+      {adminView && booking.status === 'pending' && booking.databaseId && (
+        <p className="booking-data-notice">
+          {t(language, 'Эта заявка загружена из PostgreSQL; одобрение и отклонение через API пока не подключены.')}
+        </p>
+      )}
+
+      {adminView && booking.status === 'pending' && !booking.databaseId && (
         <div className="booking-review-actions">
           <button
             type="button"
@@ -80,6 +86,7 @@ function BookingCard({ booking, adminView, onApprove, onReject, language }) {
 }
 
 function BookingDashboard({ adminView, bookings, onApprove, onReject, language }) {
+  const hasDatabaseBookings = bookings.some((booking) => booking.databaseId);
   const counts = bookings.reduce(
     (result, booking) => ({ ...result, [booking.status]: result[booking.status] + 1 }),
     { pending: 0, approved: 0, rejected: 0 }
@@ -101,7 +108,12 @@ function BookingDashboard({ adminView, bookings, onApprove, onReject, language }
             : t(language, 'Здесь собраны ваши заявки, решения администратора и причины отклонения.')}
         </p>
         <p className="booking-data-notice">
-          {t(language, 'Демо-режим: заявки сохраняются в этом браузере и не синхронизируются между устройствами.')}
+          {t(
+            language,
+            hasDatabaseBookings
+              ? 'Данные из PostgreSQL доступны для просмотра; управление ими через API пока не подключено.'
+              : 'Демо-режим: заявки сохраняются в этом браузере и не синхронизируются между устройствами.'
+          )}
         </p>
       </header>
 
