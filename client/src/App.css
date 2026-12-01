@@ -1603,16 +1603,18 @@ body, html {
 
 .status-room-card {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   min-height: 80px;
+  flex: 0 0 auto;
   padding: 14px 17px;
   border-radius: 10px;
   background: #eef3ff;
 }
 
 .status-room-info {
+  flex: 1;
   min-width: 0;
 }
 
@@ -1679,6 +1681,15 @@ body, html {
 }
 
 .status-panel .modal-action-btn {
+  flex: 0 0 auto;
+}
+
+.room-status-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
   flex: 0 0 auto;
 }
 
@@ -1766,6 +1777,12 @@ body, html {
     flex-direction: column;
     gap: 10px;
     padding: 13px;
+  }
+
+  .room-status-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .status-panel-footer {

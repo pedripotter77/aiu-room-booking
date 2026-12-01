@@ -82,16 +82,17 @@ function StatusPanel({ category, rooms, totalRooms, position, onClose, onBook, l
                 </div>
                 <p>{t(language, room.status)}</p>
               </div>
-              {category === 'free' ? (
+              <div className="room-status-actions">
+                {category !== 'free' && (
+                  <span className={`room-status-pill ${category === 'busy' ? 'busy' : 'booked'}`}>
+                    <span className="dot" />
+                    {category === 'busy' ? t(language, 'Занято') : t(language, 'Забронировано')}
+                  </span>
+                )}
                 <button className="modal-action-btn" type="button" onClick={() => onBook(room.id)}>
-                  {t(language, 'Забронировать')}
+                  {t(language, category === 'free' ? 'Забронировать' : 'Посмотреть расписание')}
                 </button>
-              ) : (
-                <span className={`room-status-pill ${category === 'busy' ? 'busy' : 'booked'}`}>
-                  <span className="dot" />
-                  {category === 'busy' ? t(language, 'Занято') : t(language, 'Забронировано')}
-                </span>
-              )}
+              </div>
             </article>
           ))}
           {visibleRooms.length === 0 && (

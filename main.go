@@ -3,10 +3,15 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strconv"
+	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
@@ -20,29 +25,33 @@ type Message struct {
 }
 
 type Room struct {
-	ID         int     `json:"id"`
-	FloorID    *int    `json:"floor_id"`
-	RoomNumber string  `json:"room_number"`
-	RoomType   *string `json:"room_type"`
-	Capacity   *int    `json:"capacity"`
-	Equipment  *string `json:"equipment"`
-	Status     *string `json:"status"`
+	ID         int                `json:"id"`
+	FloorID    *int               `json:"floor_id"`
+	RoomNumber string             `json:"room_number"`
+	RoomType   *string            `json:"room_type"`
+	Capacity   *int               `json:"capacity"`
+	Equipment  *string            `json:"equipment"`
+	Status     *string            `json:"status"`
+	Schedule   []RoomScheduleSlot `json:"schedule"`
+}
+
+type RoomScheduleSlot struct {
+	Slot   string `json:"slot"`
+	Start  string `json:"start"`
+	End    string `json:"end"`
+	Status string `json:"status"`
+	Note   string `json:"note"`
 }
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Fatal("Error loading .env file")
 	}
-	connStr := fmt.Sprintf(
-		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
-		os.Getenv("DB_USER"),
-		os.Getenv("DB_PASSWORD"),
-		os.Getenv("DB_HOST"),
-		os.Getenv("DB_PORT"),
-		os.Getenv("DB_NAME"),
-	)
 
+	connStr, err := databaseConnectionString()
+	if err != nil {
+		log.Fatal(err)
+	}
 	db, err = sql.Open("pgx", connStr)
 	if err != nil {
 		log.Fatalf("Error connecting to the database: %v", err)
@@ -78,29 +87,58 @@ func main() {
 	})
 
 	http.HandleFunc("/api/rooms", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", http.MethodGet)
+			writeAPIError(w, http.StatusMethodNotAllowed, "Метод не поддерживается")
+			return
+		}
 
-		rows, err := db.Query("SELECT id, floor_id, room_number, room_type, capacity, equipment, status FROM rooms")
+		rows, err := db.QueryContext(r.Context(), `
+			SELECT id, floor_id, room_number, room_type, capacity, equipment, status, schedule
+			FROM public.rooms
+			ORDER BY room_number
+		`)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			log.Printf("Failed to load rooms: %v", err)
+			writeAPIError(w, http.StatusInternalServerError, "Не удалось загрузить кабинеты")
 			return
 		}
 		defer rows.Close()
 
-		var rooms []Room
+		rooms := make([]Room, 0)
 
 		for rows.Next() {
-			var r Room
-			err := rows.Scan(&r.ID, &r.FloorID, &r.RoomNumber, &r.RoomType, &r.Capacity, &r.Equipment, &r.Status)
+			var room Room
+			var schedule []byte
+			err := rows.Scan(
+				&room.ID,
+				&room.FloorID,
+				&room.RoomNumber,
+				&room.RoomType,
+				&room.Capacity,
+				&room.Equipment,
+				&room.Status,
+				&schedule,
+			)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				log.Printf("Failed to scan room: %v", err)
+				writeAPIError(w, http.StatusInternalServerError, "Не удалось прочитать кабинет")
 				return
 			}
-			rooms = append(rooms, r)
+			if err := json.Unmarshal(schedule, &room.Schedule); err != nil {
+				log.Printf("Failed to decode schedule for room %s: %v", room.RoomNumber, err)
+				writeAPIError(w, http.StatusInternalServerError, "Некорректное расписание кабинета")
+				return
+			}
+			rooms = append(rooms, room)
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("Failed while reading rooms: %v", err)
+			writeAPIError(w, http.StatusInternalServerError, "Не удалось прочитать список кабинетов")
+			return
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(rooms)
+		writeJSON(w, http.StatusOK, rooms)
 	})
 
 	http.HandleFunc("/api/auth/login", handleLogin)
@@ -109,6 +147,56 @@ func main() {
 	http.HandleFunc("/api/bookings", handleBookings)
 	http.HandleFunc("/api/bookings/", handleBookingDecision)
 
-	fmt.Println("Server is running on http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		log.Fatalf("Invalid PORT value %q", port)
+	}
+	fmt.Printf("Server is running on port %s\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, nil))
+}
+
+func databaseConnectionString() (string, error) {
+	if connectionString := strings.TrimSpace(os.Getenv("DATABASE_URL")); connectionString != "" {
+		parsed, err := url.Parse(connectionString)
+		if err != nil || parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" || parsed.Hostname() == "" {
+			return "", fmt.Errorf("DATABASE_URL must be a valid PostgreSQL connection URL")
+		}
+
+		host := parsed.Hostname()
+		isLocalhost := host == "localhost"
+		if ip := net.ParseIP(host); ip != nil {
+			isLocalhost = ip.IsLoopback()
+		}
+		if !isLocalhost {
+			query := parsed.Query()
+			if query.Get("sslmode") == "" || query.Get("sslmode") == "disable" {
+				query.Set("sslmode", "require")
+				parsed.RawQuery = query.Encode()
+			}
+		}
+		return parsed.String(), nil
+	}
+
+	user := os.Getenv("DB_USER")
+	password := os.Getenv("DB_PASSWORD")
+	host := os.Getenv("DB_HOST")
+	port := os.Getenv("DB_PORT")
+	database := os.Getenv("DB_NAME")
+	if user == "" || password == "" || host == "" || port == "" || database == "" {
+		return "", fmt.Errorf("set DATABASE_URL or all of DB_USER, DB_PASSWORD, DB_HOST, DB_PORT and DB_NAME")
+	}
+
+	connectionURL := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(user, password),
+		Host:   net.JoinHostPort(host, port),
+		Path:   database,
+	}
+	query := url.Values{}
+	query.Set("sslmode", "disable")
+	connectionURL.RawQuery = query.Encode()
+	return connectionURL.String(), nil
 }

@@ -10,7 +10,9 @@ CREATE TABLE rooms (
    room_type VARCHAR(60),
    capacity INT DEFAULT 30,
    equipment TEXT,
-   status VARCHAR(20) DEFAULT 'free'
+   status VARCHAR(20) DEFAULT 'free',
+   schedule JSONB NOT NULL DEFAULT '[]'::jsonb,
+   CONSTRAINT rooms_room_number_unique UNIQUE (room_number)
 );
 
 CREATE TABLE users (

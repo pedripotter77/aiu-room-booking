@@ -148,6 +148,33 @@ func createBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var scheduleJSON []byte
+	err = tx.QueryRowContext(r.Context(), `
+		SELECT schedule
+		FROM public.rooms
+		WHERE id = $1
+		FOR UPDATE
+	`, request.RoomID).Scan(&scheduleJSON)
+	if err == sql.ErrNoRows {
+		writeAPIError(w, http.StatusNotFound, "Кабинет не найден")
+		return
+	}
+	if err != nil {
+		log.Printf("Failed to load schedule for booking: %v", err)
+		writeAPIError(w, http.StatusInternalServerError, "Не удалось проверить расписание кабинета")
+		return
+	}
+	var schedule []RoomScheduleSlot
+	if err := json.Unmarshal(scheduleJSON, &schedule); err != nil {
+		log.Printf("Failed to decode schedule for room %d: %v", request.RoomID, err)
+		writeAPIError(w, http.StatusInternalServerError, "Некорректное расписание кабинета")
+		return
+	}
+	if !hasFreeScheduleSlot(schedule, startTime.Format("15:04"), endTime.Format("15:04")) {
+		writeAPIError(w, http.StatusConflict, "Выбранное время отсутствует или недоступно в расписании кабинета")
+		return
+	}
+
 	var existingID int
 	err = tx.QueryRowContext(r.Context(), `
 		SELECT id
@@ -189,6 +216,15 @@ func createBooking(w http.ResponseWriter, r *http.Request) {
 		"status":     "success",
 		"booking_id": bookingID,
 	})
+}
+
+func hasFreeScheduleSlot(schedule []RoomScheduleSlot, start, end string) bool {
+	for _, slot := range schedule {
+		if slot.Start == start && slot.End == end && slot.Status == "free" {
+			return true
+		}
+	}
+	return false
 }
 
 func handleBookingDecision(w http.ResponseWriter, r *http.Request) {

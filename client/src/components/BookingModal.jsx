@@ -20,6 +20,12 @@ function BookingModal({
     teacher: 'Преподаватель',
     admin: 'Администратор',
   }[role];
+  const statusColor =
+    selectedRoom.category === 'booked'
+      ? 'yellow'
+      : selectedRoom.category === 'busy'
+      ? 'red'
+      : 'green';
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -34,7 +40,7 @@ function BookingModal({
           <div>
             <h2>{t(language, 'Бронирование аудитории')}</h2>
             <p className="booking-meta">
-              <span className="dot green"></span> {t(language, selectedRoom.statusLabel)} • {selectedRoom.floor} {t(language, 'этаж')} ({t(language, 'вместимость')} {selectedRoom.capacity} {t(language, 'чел.')})
+              <span className={`dot ${statusColor}`}></span> {t(language, selectedRoom.statusLabel)} • {selectedRoom.floor} {t(language, 'этаж')} ({t(language, 'вместимость')} {selectedRoom.capacity} {t(language, 'чел.')})
             </p>
           </div>
           <button type="button" className="close-modal-btn" aria-label={t(language, 'Закрыть')} onClick={onClose}>

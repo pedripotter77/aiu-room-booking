@@ -81,8 +81,6 @@ const ROOMS_DATA = [
   { id: 707, number: 'Кабинет 707', type: 'Обычный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Философия"', floor: 7, capacity: 30, schedule: [] },
   { id: 1104, number: 'Кабинет 1104', type: 'Компьютерный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "ИКТ"', floor: 11, capacity: 25, schedule: [] },
   { id: 909, number: 'Кабинет 909', type: 'Компьютерный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Программирование"', floor: 9, capacity: 25, schedule: [] },
-  { id: 1010, number: 'Кабинет 1010', type: 'Обычный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Физика"', floor: 10, capacity: 30, schedule: [] },
-  { id: 1110, number: 'Кабинет 1110', type: 'Компьютерный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Алгоритмы"', floor: 11, capacity: 25, schedule: [] },
   { id: 1102, number: 'Кабинет 1102', type: 'Лекционный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Лексика"', floor: 11, capacity: 50, schedule: [] },
   { id: 1106, number: 'Кабинет 1106', type: 'Лекционный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Базы данных"', floor: 11, capacity: 50, schedule: [] },
   { id: 1105, number: 'Кабинет 1105', type: 'Обычный класс', category: 'busy', statusLabel: 'Занят', status: 'Идет пара "Высшая математика"', floor: 11, capacity: 30, schedule: [] },
@@ -94,4 +92,12 @@ const ROOMS_DATA = [
   { id: 306, number: 'Кабинет 306', type: 'Лекционный класс', category: 'booked', statusLabel: 'Забронировано', status: 'Забронирован преподавателем на 10:55', floor: 3, capacity: 50, schedule: [] }
 ];
 
-export default ROOMS_DATA;
+const demoSchedule = ROOMS_DATA.find((room) => room.id === 404).schedule;
+
+export default ROOMS_DATA.map((room) => ({
+  ...room,
+  schedule:
+    room.id === 404
+      ? room.schedule
+      : demoSchedule.map((slot) => ({ ...slot })),
+}));

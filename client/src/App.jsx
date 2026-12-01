@@ -77,29 +77,30 @@ function getMinutesFromTime(time) {
   return hours * 60 + minutes;
 }
 
-function mapApiBooking(booking) {
+function mapApiBooking(booking, apiRoomsByNumber) {
   const roomId = Number(booking.room_number);
-  const room = ROOMS_DATA.find((item) => item.id === roomId);
+  const room =
+    apiRoomsByNumber.get(String(booking.room_number)) ||
+    ROOMS_DATA.find((item) => item.id === roomId);
+  const schedule = Array.isArray(room?.schedule) ? room.schedule : [];
   const bookingDate = booking.start_time.slice(0, 10);
   const startTime = booking.start_time.slice(11, 16);
   const endTime = booking.end_time.slice(11, 16);
   const bookingStart = getMinutesFromTime(startTime);
   const bookingEnd = getMinutesFromTime(endTime);
-  const slotIndices = room
-    ? room.schedule.reduce((indices, slot, index) => {
-        if (
-          slot.start &&
-          slot.end &&
-          getMinutesFromTime(slot.start) < bookingEnd &&
-          getMinutesFromTime(slot.end) > bookingStart
-        ) {
-          indices.push(index);
-        }
-        return indices;
-      }, [])
-    : [];
+  const slotIndices = schedule.reduce((indices, slot, index) => {
+    if (
+      slot.start &&
+      slot.end &&
+      getMinutesFromTime(slot.start) < bookingEnd &&
+      getMinutesFromTime(slot.end) > bookingStart
+    ) {
+      indices.push(index);
+    }
+    return indices;
+  }, []);
   const exactSlot = slotIndices
-    .map((index) => room.schedule[index])
+    .map((index) => schedule[index])
     .find((slot) => slot.start === startTime && slot.end === endTime);
   const discipline =
     booking.discipline || (booking.status === 'pending' ? 'Заявка на бронирование' : 'Забронировано');
@@ -131,7 +132,7 @@ function loadRoomInventory() {
   if (!storedRooms) return createInitialRoomInventory();
 
   const originalRooms = new Map(ROOMS_DATA.map((room) => [room.id, room]));
-  return storedRooms.map((room) => {
+  return storedRooms.filter((room) => room.id !== 1010 && room.id !== 1110).map((room) => {
     const originalRoom = originalRooms.get(room.id);
     if (originalRoom && (room.deleted || room.lastDirective)) {
       return { ...originalRoom, configured: true, deleted: false };
@@ -156,14 +157,14 @@ function loadRoomInventory() {
         lastDirective: undefined,
       };
     }
-    if (originalRoom && room.id === 404) {
+    if (originalRoom) {
       const storedSchedule = Array.isArray(room.schedule) ? room.schedule : [];
       return {
         ...room,
         schedule: originalRoom.schedule.map((slot, index) => ({
           ...slot,
-          status: storedSchedule[index]?.status ?? slot.status,
-          note: storedSchedule[index]?.note ?? slot.note,
+          status: room.id === 404 ? storedSchedule[index]?.status ?? slot.status : slot.status,
+          note: room.id === 404 ? storedSchedule[index]?.note ?? slot.note : slot.note,
         })),
       };
     }
@@ -222,6 +223,11 @@ function App() {
   const [roomRequests, setRoomRequests] = useState(() =>
     readStoredArray(ROOM_REQUESTS_STORAGE_KEY, [])
   );
+  const apiRoomsByNumber = useMemo(
+    () => new Map(apiRooms.map((room) => [String(room.room_number), room])),
+    [apiRooms]
+  );
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -259,7 +265,9 @@ function App() {
     fetchBookings(controller.signal)
       .then((loadedBookings) => {
         const apiRoomNumbers = new Set(apiRooms.map((room) => String(room.room_number)));
-        const mappedBookings = loadedBookings.map(mapApiBooking);
+        const mappedBookings = loadedBookings.map((booking) =>
+          mapApiBooking(booking, apiRoomsByNumber)
+        );
         setBookings((previousBookings) => [
           ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
           ...mappedBookings,
@@ -273,41 +281,41 @@ function App() {
       });
 
     return () => controller.abort();
-  }, [apiRooms, authUser]);
+  }, [apiRooms, apiRoomsByNumber, authUser]);
 
   const managedRooms = useMemo(
     () =>
       roomInventory.map((room) => {
+        const apiRoom = apiRoomsByNumber.get(String(room.id));
+        const roomWithApiData = apiRoom
+          ? {
+              ...room,
+              databaseId: apiRoom.id,
+              type: apiRoom.room_type || room.type,
+              capacity: apiRoom.capacity || room.capacity,
+              schedule: Array.isArray(apiRoom.schedule) ? apiRoom.schedule : room.schedule,
+            }
+          : room;
         const pendingManagementRequest = roomRequests.find(
           (request) => request.roomId === room.id && request.status === 'pending'
         );
         const currentRoom =
-          !room.configured || room.deleted
-            ? room
+          !roomWithApiData.configured || roomWithApiData.deleted
+            ? roomWithApiData
             : bookings.reduce(
                 (currentRooms, booking) =>
                   booking.status === 'pending' || booking.status === 'approved'
                     ? applyBookingToRooms(currentRooms, booking, booking.status)
                     : currentRooms,
-                [room]
+                [roomWithApiData]
               )[0];
         return { ...currentRoom, pendingManagementRequest: Boolean(pendingManagementRequest) };
       }),
-    [roomInventory, bookings, roomRequests]
-  );
-  const apiRoomsByNumber = useMemo(
-    () => new Map(apiRooms.map((room) => [String(room.room_number), room])),
-    [apiRooms]
+    [roomInventory, apiRoomsByNumber, bookings, roomRequests]
   );
   const rooms = useMemo(
-    () =>
-      managedRooms
-        .filter((room) => room.configured && !room.deleted)
-        .map((room) => {
-          const apiRoom = apiRoomsByNumber.get(String(room.id));
-          return apiRoom ? { ...room, databaseId: apiRoom.id } : room;
-        }),
-    [managedRooms, apiRoomsByNumber]
+    () => managedRooms.filter((room) => room.configured && !room.deleted),
+    [managedRooms]
   );
   const teacherBookings = bookings.filter((booking) =>
     booking.databaseId
@@ -322,7 +330,7 @@ function App() {
   const freeRooms = rooms.filter((room) => room.category === 'free');
   const busyRooms = rooms.filter((room) => room.category === 'busy');
   const bookedRooms = rooms.filter((room) => room.category === 'booked');
-  const selectableRooms = freeRooms.filter(
+  const selectableRooms = rooms.filter(
     (room) => Array.isArray(room.schedule) && room.schedule.length > 0
   );
   const selectedRoom = rooms.find((room) => room.id === bookingRoomId) || null;
@@ -448,7 +456,7 @@ function App() {
     const apiRoomNumbers = new Set(apiRooms.map((room) => String(room.room_number)));
     setBookings((previousBookings) => [
       ...previousBookings.filter((booking) => !apiRoomNumbers.has(String(booking.roomId))),
-      ...loadedBookings.map(mapApiBooking),
+      ...loadedBookings.map((booking) => mapApiBooking(booking, apiRoomsByNumber)),
     ]);
   };
 
@@ -594,13 +602,10 @@ function App() {
 
   const openBookingModal = (roomId) => {
     const target = rooms.find((room) => room.id === roomId);
-    const fallbackId =
-      target && Array.isArray(target.schedule) && target.schedule.length > 0
-        ? target.id
-        : selectableRooms[0]?.id ?? null;
+    const selectedRoomId = target ? target.id : selectableRooms[0]?.id ?? null;
 
     setActiveModal(null);
-    setBookingRoomId(fallbackId);
+    setBookingRoomId(selectedRoomId);
   };
 
   const handleSubmitBooking = async (event) => {
@@ -625,7 +630,7 @@ function App() {
       return;
     }
     if (!selectedRoom.databaseId) {
-      showToast(t(settings.language, 'Через API пока подключён только кабинет 404'));
+      showToast(t(settings.language, 'Этот кабинет пока не подключён к API'));
       return;
     }
     if (!chosenSlot.start || !chosenSlot.end) {

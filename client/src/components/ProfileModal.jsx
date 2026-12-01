@@ -76,7 +76,11 @@ function ProfileModal({
           onlineDot: false,
           meta: [{ label: 'Доступ:', value: 'Войдите в аккаунт для бронирования' }],
         };
-    const roleLabel = role === 'admin' ? 'Администратор системы' : 'Преподаватель';
+    const roleLabel = {
+      admin: 'Администратор системы',
+      teacher: 'Преподаватель',
+      student: 'Студент',
+    }[role];
 
     const handleSubmit = async (event) => {
       event.preventDefault();

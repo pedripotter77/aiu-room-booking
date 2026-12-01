@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aiu-room-booking-api
+    runtime: go
+    plan: free
+    buildCommand: go build -o server .
+    startCommand: ./server
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false

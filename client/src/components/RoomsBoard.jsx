@@ -31,11 +31,9 @@ function RoomsBoard({ freeRooms, busyRooms, bookedRooms, activeModal, onOpenStat
                   <h3>{t(language, room.number)}</h3>
                   <p>{t(language, room.type)}</p>
                   <span className={`room-subtext ${canBook ? '' : 'muted'}`}>{t(language, room.status)}</span>
-                  {canBook && (
-                    <button className="book-btn" type="button" onClick={() => onBook(room.id)}>
-                      {t(language, 'ЗАБРОНИРОВАТЬ')}
-                    </button>
-                  )}
+                  <button className="book-btn" type="button" onClick={() => onBook(room.id)}>
+                    {t(language, canBook ? 'ЗАБРОНИРОВАТЬ' : 'Посмотреть расписание')}
+                  </button>
                 </div>
               )}
             </div>

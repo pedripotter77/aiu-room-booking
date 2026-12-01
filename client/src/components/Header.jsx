@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import logo from '../assets/aiu.png';
 import icon from '../assets/profile_icon.png';
 import notificationIcon from '../assets/notification.png';
@@ -18,6 +19,41 @@ function Header({
   notificationsEnabled,
   onNotificationClick,
 }) {
+  const [now, setNow] = useState(() => new Date());
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(
+        { KZ: 'kk-KZ', RU: 'ru-RU', EN: 'en-US' }[language] || 'ru-RU',
+        {
+          timeZone: 'Asia/Almaty',
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }
+      ),
+    [language]
+  );
+  const timeFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(
+        { KZ: 'kk-KZ', RU: 'ru-RU', EN: 'en-US' }[language] || 'ru-RU',
+        {
+          timeZone: 'Asia/Almaty',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hourCycle: 'h23',
+        }
+      ),
+    [language]
+  );
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <header className="top-header">
       <div className="logo-search-container">
@@ -94,6 +130,10 @@ function Header({
 
       <div className="header-title">
         <h1>{t(language, 'headerTitle')}<br />{t(language, 'headerAddress')}</h1>
+        <div className="header-clock" aria-label={`${dateFormatter.format(now)}, ${timeFormatter.format(now)}, ${t(language, 'Астана')}`}>
+          <span>{dateFormatter.format(now)}</span>
+          <strong>{timeFormatter.format(now)} · {t(language, 'Астана')}</strong>
+        </div>
       </div>
 
       <div className="header-right-actions">

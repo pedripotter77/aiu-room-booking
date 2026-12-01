@@ -73,6 +73,13 @@
   font-size: 14px;
 }
 
+.header-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
 .header-title h1 {
   margin: 0;
   color: #000;
@@ -80,6 +87,21 @@
   font-weight: bold;
   line-height: 1.4;
   text-align: center;
+}
+
+.header-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.header-clock strong {
+  color: #334155;
+  font-variant-numeric: tabular-nums;
 }
 
 .notification-btn {
@@ -121,4 +143,86 @@
   align-items: center;
   justify-content: center;
   padding: 0;
+}
+
+.app-layout.theme-dark .header-clock {
+  color: #94a3b8;
+}
+
+.app-layout.theme-dark .header-clock strong {
+  color: #cbd5e1;
+}
+
+.app-layout.compact-mode .header-title {
+  gap: 2px;
+}
+
+.app-layout.compact-mode .header-title h1 {
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.app-layout.compact-mode .header-clock {
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  .top-header {
+    gap: 12px;
+    padding-inline: 20px;
+  }
+
+  .search-input {
+    width: 120px;
+  }
+
+  .header-title h1 {
+    font-size: 14px;
+  }
+
+  .header-clock {
+    font-size: 10px;
+  }
+
+  .header-right-actions {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-header {
+    padding-inline: 10px;
+  }
+
+  .logo-search-container {
+    gap: 8px;
+  }
+
+  .search-input {
+    display: none;
+  }
+
+  .aiu-logo-img,
+  .profile-icon-img {
+    height: 32px;
+  }
+
+  .header-title h1 {
+    font-size: 11px;
+  }
+
+  .header-clock {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 9px;
+  }
+
+  .header-right-actions {
+    gap: 8px;
+  }
+
+  .notification-btn img {
+    width: 18px;
+    height: 18px;
+  }
 }

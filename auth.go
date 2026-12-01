@@ -49,6 +49,8 @@ func normalizeRole(role string) (string, bool) {
 		return "teacher", true
 	case strings.EqualFold(role, "admin"):
 		return "admin", true
+	case strings.EqualFold(role, "student"):
+		return "student", true
 	default:
 		return "", false
 	}
@@ -272,7 +274,7 @@ func runAccountCommand(args []string) error {
 	switch args[0] {
 	case "create-user":
 		if len(args) != 4 {
-			return fmt.Errorf("использование: go run . create-user <логин> <имя> <teacher|admin>")
+			return fmt.Errorf("использование: go run . create-user <логин> <имя> <teacher|student|admin>")
 		}
 		username, name, role = args[1], args[2], args[3]
 	case "set-password":
@@ -291,7 +293,7 @@ func runAccountCommand(args []string) error {
 
 	normalizedRole, ok := normalizeRole(role)
 	if !ok {
-		return fmt.Errorf("роль должна быть teacher или admin")
+		return fmt.Errorf("роль должна быть teacher, student или admin")
 	}
 	if strings.TrimSpace(username) == "" || strings.TrimSpace(name) == "" {
 		return fmt.Errorf("логин и имя не должны быть пустыми")

@@ -28,14 +28,15 @@ func TestNormalizeRole(t *testing.T) {
 	for input, expected := range map[string]string{
 		"Teacher": "teacher",
 		"ADMIN":   "admin",
+		"Student": "student",
 	} {
 		role, ok := normalizeRole(input)
 		if !ok || role != expected {
 			t.Errorf("normalizeRole(%q) = %q, %t; want %q, true", input, role, ok, expected)
 		}
 	}
-	if _, ok := normalizeRole("student"); ok {
-		t.Fatal("normalizeRole() accepted a role that cannot sign in")
+	if _, ok := normalizeRole("visitor"); ok {
+		t.Fatal("normalizeRole() accepted an unsupported role")
 	}
 }
 
