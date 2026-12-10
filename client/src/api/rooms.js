@@ -62,6 +62,18 @@ export async function login(username, password) {
   return response.json();
 }
 
+export async function register(name, username, password) {
+  const response = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, username, password }),
+  });
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response, `Не удалось создать аккаунт: HTTP ${response.status}`));
+  }
+  return response.json();
+}
+
 export async function logout() {
   const response = await fetch('/api/auth/logout', { method: 'POST' });
   if (!response.ok) {

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 )
@@ -178,6 +180,99 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 func writeAPIError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func normalizeUsername(username string) (string, bool) {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if len(username) < 3 || len(username) > 32 {
+		return "", false
+	}
+	for _, character := range username {
+		isLetter := character >= 'a' && character <= 'z'
+		isDigit := character >= '0' && character <= '9'
+		if !isLetter && !isDigit && character != '.' && character != '_' && character != '-' {
+			return "", false
+		}
+	}
+	return username, true
+}
+
+func validateRegistration(name, password string) (string, bool) {
+	name = strings.TrimSpace(name)
+	passwordLength := utf8.RuneCountInString(password)
+	if name == "" || utf8.RuneCountInString(name) > 100 ||
+		passwordLength < 12 || passwordLength > 128 {
+		return "", false
+	}
+	return name, true
+}
+
+func handleRegister(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		writeAPIError(w, http.StatusMethodNotAllowed, "Метод не поддерживается")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var request struct {
+		Name     string `json:"name"`
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		writeAPIError(w, http.StatusBadRequest, "Некорректные данные для регистрации")
+		return
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeAPIError(w, http.StatusBadRequest, "Некорректные данные для регистрации")
+		return
+	}
+
+	username, validUsername := normalizeUsername(request.Username)
+	name, validRegistration := validateRegistration(request.Name, request.Password)
+	if !validUsername || !validRegistration {
+		writeAPIError(w, http.StatusBadRequest, "Проверьте имя, логин и пароль (пароль — от 12 до 128 символов)")
+		return
+	}
+
+	passwordHash, err := hashPassword(request.Password)
+	if err != nil {
+		log.Printf("Failed to hash registration password: %v", err)
+		writeAPIError(w, http.StatusInternalServerError, "Не удалось создать аккаунт")
+		return
+	}
+	var user AuthenticatedUser
+	err = db.QueryRowContext(r.Context(), `
+		INSERT INTO users (name, role, username, password_hash)
+		VALUES ($1, 'student', $2, $3)
+		ON CONFLICT (username) WHERE username IS NOT NULL DO NOTHING
+		RETURNING id, name, username, role
+	`, name, username, passwordHash).Scan(&user.ID, &user.Name, &user.Username, &user.Role)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			writeAPIError(w, http.StatusConflict, "Этот логин уже занят")
+			return
+		}
+		log.Printf("Failed to create registration account: %v", err)
+		writeAPIError(w, http.StatusInternalServerError, "Не удалось создать аккаунт")
+		return
+	}
+	normalizedRole, allowed := normalizeRole(user.Role)
+	if !allowed || normalizedRole != "student" {
+		log.Printf("Newly registered account %d has unexpected role %q", user.ID, user.Role)
+		writeAPIError(w, http.StatusInternalServerError, "Не удалось создать сессию")
+		return
+	}
+	user.Role = normalizedRole
+	if err := setSessionCookie(w, r, user); err != nil {
+		log.Printf("Failed to create registration session: %v", err)
+		writeAPIError(w, http.StatusInternalServerError, "Аккаунт создан, но не удалось войти")
+		return
+	}
+	writeJSON(w, http.StatusCreated, user)
 }
 
 func requireUser(w http.ResponseWriter, r *http.Request) (AuthenticatedUser, bool) {

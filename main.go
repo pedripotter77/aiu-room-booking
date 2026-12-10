@@ -142,6 +142,7 @@ func main() {
 	})
 
 	http.HandleFunc("/api/auth/login", handleLogin)
+	http.HandleFunc("/api/auth/register", handleRegister)
 	http.HandleFunc("/api/auth/me", handleCurrentUser)
 	http.HandleFunc("/api/auth/logout", handleLogout)
 	http.HandleFunc("/api/bookings", handleBookings)

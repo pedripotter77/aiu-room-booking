@@ -23,6 +23,6 @@
 
    The command asks for the password twice without displaying it. Use at least 12 characters. Do not send passwords in chat or commit them.
 
-5. Start the server with `go run .`. Sign in from the profile icon. The account role stored in PostgreSQL determines access; the browser cannot switch roles.
+5. Start the server with `go run .`. From the profile icon, a person can create an account with their name, a unique username, and a password of at least 12 characters. Public registration always creates a student account; only an operator can provision teacher or administrator accounts with the commands above. The account role stored in PostgreSQL determines access; the browser cannot switch roles.
 
 Sessions are kept in server memory and expire after eight hours. Restarting the Go server signs users out. Admin approval and rejection update the booking status and rejection reason in PostgreSQL. Rejected bookings no longer block a room slot.

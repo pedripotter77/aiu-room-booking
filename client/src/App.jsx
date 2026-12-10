@@ -26,6 +26,7 @@ import {
   fetchRooms,
   login,
   logout,
+  register,
   updateBookingDecision,
 } from './api/rooms';
 
@@ -474,6 +475,20 @@ function App() {
     }
   };
 
+  const handleRegister = async (details) => {
+    setAuthError(null);
+    try {
+      const user = await register(details.name, details.username, details.password);
+      setAuthUser(user);
+      showToast(`${t(settings.language, 'Аккаунт создан')}: ${user.name}`);
+      return true;
+    } catch (error) {
+      console.error('Не удалось создать аккаунт:', error);
+      setAuthError(error.message);
+      return false;
+    }
+  };
+
   const handleLogout = async () => {
     setAuthError(null);
     try {
@@ -907,6 +922,7 @@ function App() {
              authLoading={authLoading}
              loginError={authError}
              onLogin={handleLogin}
+             onRegister={handleRegister}
              onLogout={handleLogout}
              position={profilePosition}
              bookingCounts={bookingCounts}
