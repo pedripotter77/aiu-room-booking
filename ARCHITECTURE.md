@@ -1,11 +1,12 @@
 # Архитектура AIU Room Booking
 
-> Архитектурный обзор текущей реализации, а не описание желаемых или пока не реализованных функций.  
+> Архитектурный обзор текущей реализации, а не описание желаемых или пока не реализованных функций.
 > Актуальность: 10 декабря 2026 г.
 
 **Классификация:** React SPA + Go modular monolith + PostgreSQL; frontend и API разворачиваются отдельно, но бизнес-логика и данные бронирования централизованы в одном API и одной БД.
 
 Диаграммы написаны на Mermaid и отображаются в GitHub и совместимом Markdown preview.
+При анализе требований также использован [комплект проектной документации AIU](https://docs.google.com/document/d/15s7g2FIuMC2t8PPthyJwbLf7HHEF3Y1vHbUWPg2AaFs/edit).
 
 ## Содержание
 
@@ -168,6 +169,8 @@ Go API — монолит с разделением по файлам/сцена
 
 ## 5. Модель данных и источники истины
 
+ER-модель документа проекта задаёт три связи «один-ко-многим»: этаж → аудитории, аудитория → бронирования, пользователь → бронирования. Ниже показана **физическая модель текущего `schema.sql` и миграций**, включая реальную nullable-опциональность внешних ключей.
+
 ```mermaid
 erDiagram
     FLOORS o|--o{ ROOMS : contains
@@ -175,44 +178,49 @@ erDiagram
     USERS o|--o{ BOOKINGS : submits
 
     FLOORS {
-        int id PK
-        int floor_number UK
+        int id PK "SERIAL"
+        int floor_number UK "NOT NULL"
     }
     ROOMS {
-        int id PK
-        int floor_id FK
-        string room_number UK
-        string room_type
-        int capacity
-        string equipment
-        string status
-        jsonb schedule
+        int id PK "SERIAL"
+        int floor_id FK "NULL; ON DELETE CASCADE"
+        varchar(20) room_number UK "NOT NULL"
+        varchar(60) room_type "NULL"
+        int capacity "NULL; DEFAULT 30"
+        text equipment "NULL"
+        varchar(20) status "NULL; DEFAULT free"
+        jsonb schedule "NOT NULL; DEFAULT []"
     }
     USERS {
-        int id PK
-        string name
-        string role
-        string username UK
-        string password_hash
+        int id PK "SERIAL"
+        varchar(100) name "NOT NULL"
+        varchar(50) role "NOT NULL"
+        varchar(80) username UK "NULL; UNIQUE WHERE NOT NULL"
+        text password_hash "NULL"
     }
     BOOKINGS {
-        int id PK
-        int room_id FK
-        int user_id FK
-        string discipline
-        string status
-        string rejection_reason
-        timestamp start_time
-        timestamp end_time
-        timestamp created_at
+        int id PK "SERIAL"
+        int room_id FK "NULL; ON DELETE CASCADE"
+        int user_id FK "NULL; ON DELETE CASCADE"
+        varchar(150) discipline "NULL"
+        varchar(30) status "NULL; DEFAULT pending"
+        text rejection_reason "NULL"
+        timestamp start_time "NOT NULL; WITHOUT TIME ZONE"
+        timestamp end_time "NOT NULL; WITHOUT TIME ZONE"
+        timestamp created_at "NULL; DEFAULT CURRENT_TIMESTAMP"
     }
 ```
 
+- На концах связей `o|` означает «ноль или один», а `o{` — «ноль или много». Следовательно, физически одна аудитория может не иметь `floor_id`, а одна запись бронирования — `room_id` или `user_id`. Это точно отражает отсутствие `NOT NULL` у этих FK в DDL.
+- Обозначения полей: `PK` — первичный ключ, `FK` — внешний ключ, `UK` — уникальность. Типы и ограничения в подписях приведены по SQL; nullable-поля отмечены явно.
+- В предметной модели и документации проекта ожидается, что каждая аудитория относится к этажу, а каждое бронирование — к аудитории и пользователю. Чтобы БД гарантировала это правило, существующие данные нужно проверить, затем добавить `NOT NULL` к `rooms.floor_id`, `bookings.room_id` и `bookings.user_id`; только после этого физические связи можно обозначить как обязательные `||`.
 - `rooms.schedule` — JSONB-массив слотов (`slot`, `start`, `end`, `status`, `note`), а не отдельная таблица пар.
-- `bookings` ссылается на пользователя и аудиторию; внешние ключи в `schema.sql` используют `ON DELETE CASCADE`.
-- В текущем DDL внешние ключи `rooms.floor_id`, `bookings.room_id` и `bookings.user_id` допускают `NULL`; диаграмма показывает nullable-связи.
-- Для `room_number`, `floor_number` и непустого `username` предусмотрены уникальные индексы.
-- Роль пользователя хранится в PostgreSQL. Пароль хранится в `password_hash`, открытый пароль не записывается.
+- `users.role` — строковое поле, а не отдельная таблица ролей; `bookings.rejection_reason` хранится в самой заявке. Отдельных сущностей расписания, временного слота, сессии, уведомления или запроса на изменение аудитории в PostgreSQL сейчас нет.
+- В `schema.sql` заданы уникальность `rooms.room_number`, `floors.floor_number` и частичная уникальность `users.username` только для непустых логинов. `username` и `password_hash` допускают `NULL`, что совместимо с существующими записями, которым еще не назначили учетные данные.
+- Внешние ключи этажей, аудиторий и пользователей используют `ON DELETE CASCADE`; удаление родителя может удалить зависимые записи.
+- В SQL нет `CHECK`/enum-ограничений для `users.role`, `rooms.status` и `bookings.status`. Допустимые значения частично контролируются Go-кодом, но не гарантируются самой БД.
+- `start_time` и `end_time` — `TIMESTAMP WITHOUT TIME ZONE`. СУБД не хранит информацию о временной зоне; формат времени и границы заявки проверяются в `bookings.go`.
+- Пароль хранится в `password_hash`; открытый пароль не записывается.
 - Облачная документация предусматривает PostgreSQL на Neon; подключение выполняет Render API через `DATABASE_URL`.
 - SQL-миграции запускаются вручную; в репозитории не обнаружен автоматический migration runner.
 
@@ -386,6 +394,8 @@ flowchart LR
 - README называет frontend «In Progress», хотя React-приложение и Vite build уже существуют.
 - Экран запросов на изменение аудиторий выглядит как административный workflow, но его состояние хранится только в локальном браузере и не отправляется руководству.
 - В `BookingModal` у администратора виден текст о мгновенном бронировании, но API принимает `POST /api/bookings` только от `teacher`; обработчик frontend для admin сообщает, что прямое бронирование через API не подключено.
+- Google Doc описывает отмену заявки (`UC-05`), статус `cancelled` и автоматические переходы по времени. В текущем API нет endpoint отмены или фонового worker; сервер использует `pending`, `approved`, `rejected`. Значение `booked` используется frontend как отображение одобренной заявки на сегодня, а не как отдельный серверный переход состояния.
+- Google Doc указывает концептуальные связи 1:N; физическая схема допускает `NULL` в FK. Это различие отражено в ER-диаграмме и требует либо миграции с `NOT NULL`, либо явного признания связей необязательными в бизнес-правилах.
 
 Перед защитой рекомендуется привести README и подписи интерфейса в соответствие с фактическим состоянием.
 
